@@ -26,11 +26,20 @@
 /// LLM engine interfaces and provider implementations (Gemini, OpenAI, Ollama).
 pub mod engine;
 
+/// Hybrid miniature image-to-image preview generation (ComfyUI local/Docker & Gemini Image).
+pub mod image_gen;
+
+/// Specialized local AI advice on pigment chemistry and Kubelka-Munk mixes.
+pub mod mix_advisor;
+
 /// Plan generation from miniature reference images and recipe enrichment.
 pub mod plan;
 
 /// Vision-based tube recognition from shelf or palette photos.
 pub mod recognition;
+
+/// Multimodal local AI advisor for miniature color schemes & sculpted zone placement.
+pub mod scheme;
 
 /// JSON schema transformation utilities for strict structured outputs.
 pub mod schema;
@@ -38,18 +47,30 @@ pub mod schema;
 /// AI provider settings and secure secret persistence.
 pub mod settings;
 
+/// Domain specialization profiles and Ollama Modelfile generation (`palettier-fig`, `palettier-mix`).
+pub mod specialization;
+
 pub use engine::{
     ChatEngine, ChatEngines, GeminiEngine, ImageAttachment, ModelCatalog, ModelOption,
     OllamaEngine, OpenAiEngine,
 };
+pub use image_gen::{
+    ComfyWorkflowProfile, GeneratedPreview, ImageGenBackend, ImageGenService, ImageGenSettings,
+    ImageGenSettingsStore, bind_comfy_workflow, parse_gemini_image_response,
+};
+pub use mix_advisor::{MIX_ADVICE_SCHEMA, MixAdvice, MixAdvisorService};
 pub use plan::{
     LayerDraft, PLAN_SCHEMA, PaintingPlanService, PlanDraft, PlanEnricher, SampledZone, ZoneDraft,
 };
 pub use recognition::{
     RecognitionResult, RecognizedTube, TUBE_SCHEMA, TubeDraft, TubeList, TubeRecognitionService,
 };
+pub use scheme::{
+    ProposedAiScheme, SCHEME_ADVICE_SCHEMA, SchemeAdvice, SchemeAdvisorService, SchemeZoneAdvice,
+};
 pub use schema::{open_api_schema, strict_schema};
 pub use settings::{AiProvider, AiSettings, AiSettingsStore};
+pub use specialization::{AiSpecialization, create_specialized_in_ollama};
 
 #[cfg(test)]
 mod tests {

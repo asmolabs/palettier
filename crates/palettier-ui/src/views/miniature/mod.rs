@@ -12,6 +12,7 @@
 
 mod batch;
 mod care;
+mod color_scheme;
 mod consistency;
 mod converter;
 mod drying;
@@ -58,10 +59,12 @@ pub enum MiniatureTab {
     WetOnWetBlending,
     BatchMotherMix,
     PaletteFreshness,
+    ColorSchemePreview,
 }
 
 impl MiniatureTab {
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 22] = [
+        Self::ColorSchemePreview,
         Self::Converter,
         Self::OilHarmonies,
         Self::PaletteLayout,
@@ -108,6 +111,7 @@ impl MiniatureTab {
             Self::WetOnWetBlending => "〰️",
             Self::BatchMotherMix => "🏺",
             Self::PaletteFreshness => "⏳",
+            Self::ColorSchemePreview => "🪄",
         }
     }
 
@@ -134,6 +138,7 @@ impl MiniatureTab {
             Self::WetOnWetBlending => locale.tr("Fondu dans le frais", "Wet-on-wet blending"),
             Self::BatchMotherMix => locale.tr("Mélanges mères d'escouade", "Squad mother mixes"),
             Self::PaletteFreshness => locale.tr("Fraîcheur de la palette", "Palette freshness"),
+            Self::ColorSchemePreview => locale.tr("Colorisation & schéma", "Color scheme preview"),
         }
     }
 
@@ -161,17 +166,19 @@ impl MiniatureTab {
             Self::WetOnWetBlending => locale.tr("Deux consistances fondent-elles bien l'une dans l'autre ?", "Do two consistencies blend well into each other?"),
             Self::BatchMotherMix => locale.tr("Quantité de mélange de base pour toute une escouade.", "How much base mix for a whole squad."),
             Self::PaletteFreshness => locale.tr("Combien de temps les mélanges restent travaillables sur la palette.", "How long mixes stay workable on the palette."),
+            Self::ColorSchemePreview => locale.tr("Tester un schéma (images de réf. ou texte) sur une figurine non peinte et en tirer les mélanges.", "Preview a scheme (reference images or text) over an unpainted miniature and extract mixes."),
         }
     }
 
     /// Theme of the tool in the side navigation.
-    fn group_label(self, locale: Locale) -> &'static str {
+    pub fn group_label(self, locale: Locale) -> &'static str {
         match self {
-            Self::Converter
+            Self::ColorSchemePreview
+            | Self::Converter
             | Self::OilHarmonies
             | Self::PaletteLayout
             | Self::OslEngine
-            | Self::NmmStudio => locale.tr("Couleurs & mélanges", "Colours & mixing"),
+            | Self::NmmStudio => locale.tr("Couleurs & schémas", "Colours & schemes"),
             Self::PinWash
             | Self::GlazePreview
             | Self::OilConsistency
@@ -190,6 +197,43 @@ impl MiniatureTab {
         }
     }
 
+    /// Resolves the category label shown in the 2-tier navigation for `system` & `locale`.
+    pub fn active_group(self, system: PaintSystem, locale: Locale) -> &'static str {
+        if system == PaintSystem::Acrylic && self.is_oil_only() {
+            locale.tr("🛢 Finition à l'huile", "🛢 Oil finishing")
+        } else {
+            self.group_label(locale)
+        }
+    }
+
+    /// Coarse bucket (`0..=3`) used to highlight direct sidebar quick-jumps.
+    pub fn sidebar_bucket(self) -> u8 {
+        match self {
+            Self::ColorSchemePreview => 0,
+            Self::Converter
+            | Self::OilHarmonies
+            | Self::PaletteLayout
+            | Self::OslEngine
+            | Self::NmmStudio
+            | Self::PinWash
+            | Self::GlazePreview
+            | Self::OilConsistency
+            | Self::WetOnWetBlending => 1,
+            Self::Weathering
+            | Self::VehicleWeathering
+            | Self::Pigments
+            | Self::SpecialEffects => 2,
+            Self::HeatBox
+            | Self::PaletteFreshness
+            | Self::BatchSquad
+            | Self::BatchMotherMix
+            | Self::RecipeSheet
+            | Self::VarnishStudio
+            | Self::SolventsAndStripping
+            | Self::BrushCare => 3,
+        }
+    }
+
     /// Tools grouped by theme, in display order, filtered by `query`. In acrylic, the
     /// oil-only tools are gathered in a last group instead of being scattered.
     pub fn grouped(system: PaintSystem, locale: Locale, query: &str) -> Vec<(&'static str, Vec<Self>)> {
@@ -202,11 +246,7 @@ impl MiniatureTab {
             {
                 continue;
             }
-            let label = if system == PaintSystem::Acrylic && tab.is_oil_only() {
-                locale.tr("🛢 Finition à l'huile", "🛢 Oil finishing")
-            } else {
-                tab.group_label(locale)
-            };
+            let label = tab.active_group(system, locale);
             match groups.iter_mut().find(|(l, _)| *l == label) {
                 Some((_, tabs)) => tabs.push(tab),
                 None => groups.push((label, vec![tab])),
@@ -256,6 +296,7 @@ impl MiniatureTab {
             18 => Self::WetOnWetBlending,
             19 => Self::BatchMotherMix,
             20 => Self::PaletteFreshness,
+            21 => Self::ColorSchemePreview,
             _ => Self::Converter,
         }
     }
@@ -283,6 +324,7 @@ impl MiniatureTab {
             Self::WetOnWetBlending => 18,
             Self::BatchMotherMix => 19,
             Self::PaletteFreshness => 20,
+            Self::ColorSchemePreview => 21,
         }
     }
 }
@@ -305,6 +347,7 @@ fn provide_tool_states() {
     use_context_provider(glaze::GlazeState::new);
     use_context_provider(palette_layout::PaletteLayoutState::new);
     use_context_provider(vehicle::VehicleState::new);
+    use_context_provider(color_scheme::ColorSchemeState::new);
 }
 
 #[component]
@@ -390,26 +433,81 @@ pub fn MiniatureView() -> Element {
                 }
             }
 
-            // Studio navigation: tools grouped by theme in a side column, with search.
+            // Clean 2-level studio navigation: Level 1 category tabs + search, Level 2 active tools.
             div { class: "mini-layout",
                 nav { class: "mini-nav",
-                    input {
-                        r#type: "search",
-                        class: "mini-nav-search",
-                        placeholder: locale.tr("Filtrer les outils…", "Filter tools…"),
-                        value: "{tool_filter}",
-                        oninput: move |e| tool_filter.set(e.value()),
+                    div { class: "mini-cat-row",
+                        div { class: "mini-cat-tabs",
+                            {
+                                let all_groups = MiniatureTab::grouped(system, locale, "");
+                                let active_group_name = active_tab.active_group(system, locale);
+                                rsx! {
+                                    for (group_label, tabs) in all_groups {
+                                        {
+                                            let is_cat_active = group_label == active_group_name
+                                                && tool_filter.read().trim().is_empty();
+                                            let first_idx = tabs.first().map(|t| t.to_idx()).unwrap_or(0);
+                                            rsx! {
+                                                button {
+                                                    class: if is_cat_active { "mini-cat-tab active" } else { "mini-cat-tab" },
+                                                    onclick: move |_| {
+                                                        tool_filter.set(String::new());
+                                                        if !tabs.contains(&active_tab) {
+                                                            state.miniature_tab.set(first_idx);
+                                                        }
+                                                    },
+                                                    span { "{group_label}" }
+                                                    span { class: "mini-cat-count", "{tabs.len()}" }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        input {
+                            r#type: "search",
+                            class: "mini-nav-search",
+                            placeholder: locale.tr("Filtrer les outils…", "Filter tools…"),
+                            value: "{tool_filter}",
+                            oninput: move |e| tool_filter.set(e.value()),
+                        }
                     }
-                    for (group_label, tabs) in MiniatureTab::grouped(system, locale, &tool_filter.read()) {
-                        div { class: "mini-nav-group",
-                            div { class: "mini-nav-group-label", "{group_label}" }
-                            for tab in tabs {
-                                button {
-                                    class: if active_tab == tab { "mini-nav-item active" } else { "mini-nav-item" },
-                                    title: "{tab.blurb(locale)}",
-                                    onclick: move |_| state.miniature_tab.set(tab.to_idx()),
-                                    span { class: "mini-nav-icon", "{tab.icon()}" }
-                                    span { "{tab.label(locale)}" }
+
+                    div { class: "mini-sub-row",
+                        if tool_filter.read().trim().is_empty() {
+                            {
+                                let active_group_name = active_tab.active_group(system, locale);
+                                let group_tabs = MiniatureTab::grouped(system, locale, "")
+                                    .into_iter()
+                                    .find(|(lbl, _)| *lbl == active_group_name)
+                                    .map(|(_, t)| t)
+                                    .unwrap_or_default();
+                                rsx! {
+                                    for tab in group_tabs {
+                                        button {
+                                            class: if active_tab == tab { "mini-nav-item active" } else { "mini-nav-item" },
+                                            title: "{tab.blurb(locale)}",
+                                            onclick: move |_| state.miniature_tab.set(tab.to_idx()),
+                                            span { class: "mini-nav-icon", "{tab.icon()}" }
+                                            span { "{tab.label(locale)}" }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            for (group_label, tabs) in MiniatureTab::grouped(system, locale, &tool_filter.read()) {
+                                div { class: "mini-nav-group",
+                                    div { class: "mini-nav-group-label", "{group_label}" }
+                                    for tab in tabs {
+                                        button {
+                                            class: if active_tab == tab { "mini-nav-item active" } else { "mini-nav-item" },
+                                            title: "{tab.blurb(locale)}",
+                                            onclick: move |_| state.miniature_tab.set(tab.to_idx()),
+                                            span { class: "mini-nav-icon", "{tab.icon()}" }
+                                            span { "{tab.label(locale)}" }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -482,6 +580,9 @@ fn tool_view(state: AppState, tab: MiniatureTab, candidates: Vec<Paint>, palette
         MiniatureTab::WetOnWetBlending => rsx! { consistency::WetOnWetBlending {} },
         MiniatureTab::BatchMotherMix => rsx! { batch::BatchMotherMix {} },
         MiniatureTab::PaletteFreshness => rsx! { drying::PaletteFreshness {} },
+        MiniatureTab::ColorSchemePreview => rsx! {
+            color_scheme::ColorSchemeStudio { candidates, palette_name }
+        },
     }
 }
 
@@ -500,7 +601,7 @@ mod nav_tests {
     fn every_tool_is_listed_exactly_once_and_keeps_its_index() {
         for system in PaintSystem::ALL {
             let tabs = flat(system, "");
-            assert_eq!(21, tabs.len());
+            assert_eq!(MiniatureTab::ALL.len(), tabs.len());
             for tab in MiniatureTab::ALL {
                 assert_eq!(1, tabs.iter().filter(|t| **t == tab).count(), "{tab:?}");
                 assert_eq!(tab, MiniatureTab::from_idx(tab.to_idx()));

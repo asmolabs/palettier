@@ -8,10 +8,10 @@ use super::workshop::{PalettesView, ProjectsView, TodayView};
 use crate::actions::settings::{save_locale, save_sidebar_collapsed, save_theme};
 use crate::snapshot;
 use crate::icons::{
-    IconAlert, IconCheck, IconChevronLeft, IconChevronRight, IconContrast, IconGlobe, IconMoon,
-    IconSearch, IconSun, IconTarget, SectionIcon,
+    AppLogo, IconAlert, IconCheck, IconChevronLeft, IconChevronRight, IconContrast, IconGlobe,
+    IconMoon, IconSearch, IconSun, IconTarget, SectionIcon,
 };
-use crate::state::{AppServices, AppState, Section, ThemeMode, ToastNotice};
+use crate::state::{AppServices, AppState, BusyNotice, Section, ThemeMode, ToastNotice};
 use chrono::Utc;
 use dioxus::prelude::*;
 use palettier_domain::drying::Workshop;
@@ -34,12 +34,14 @@ pub fn StudioShell(services: AppServices) -> Element {
     let mixes = use_signal(Vec::new);
     let workshop = use_signal(Workshop::standard);
     let ai_settings = use_signal(Default::default);
+    let image_gen_settings = use_signal(Default::default);
     let toast = use_signal(|| None::<ToastNotice>);
+    let busy_task = use_signal(|| None::<BusyNotice>);
     let sampled_zones = use_signal(Vec::new);
     let mixer_target_hex = use_signal(|| "#C87A53".to_string());
     let last_sampled_hex = use_signal(|| None::<String>);
     let command_palette_open = use_signal(|| false);
-    let miniature_tab = use_signal(|| 0usize);
+    let miniature_tab = use_signal(|| super::miniature::MiniatureTab::ColorSchemePreview.to_idx());
     let paint_system = use_signal(PaintSystem::default);
     let loaded = use_signal(|| false);
     let sidebar_collapsed = use_signal(|| false);
@@ -56,7 +58,9 @@ pub fn StudioShell(services: AppServices) -> Element {
         mixes,
         workshop,
         ai_settings,
+        image_gen_settings,
         toast,
+        busy_task,
         sampled_zones,
         mixer_target_hex,
         last_sampled_hex,
@@ -184,7 +188,7 @@ pub fn StudioShell(services: AppServices) -> Element {
                     "sidebar"
                 },
                 div { class: "brand-header",
-                    div { class: "app-mark" }
+                    div { class: "app-mark", AppLogo {} }
                     div { class: "brand-text",
                         div { class: "brand-title", "Palettier" }
                         div {
@@ -236,9 +240,35 @@ pub fn StudioShell(services: AppServices) -> Element {
                     NavButton { section: sec, current: current_section, badge: None }
                 }
 
-                div { class: "nav-group-label", "{current_locale.tr(\"Figurine & weathering\", \"Miniatures & weathering\")}" }
+                div { class: "nav-group-label", "{current_locale.tr(\"Atelier figurine\", \"Miniature studio\")}" }
                 for sec in Section::FIGURINE {
                     NavButton { section: sec, current: current_section, badge: None }
+                }
+                div { class: "nav-sublist",
+                    for (tab_idx, label_fr, label_en, icon) in [
+                        (super::miniature::MiniatureTab::ColorSchemePreview.to_idx(), "Colorisation schéma", "Scheme colorizer", "🪄"),
+                        (super::miniature::MiniatureTab::NmmStudio.to_idx(), "NMM, OSL & couleurs", "NMM, OSL & colours", "🎨"),
+                        (super::miniature::MiniatureTab::Weathering.to_idx(), "Weathering & effets", "Weathering & FX", "🌧️"),
+                        (super::miniature::MiniatureTab::BatchSquad.to_idx(), "Escouade & entretien", "Squad & care", "👥"),
+                    ] {
+                        {
+                            let cur_mini = super::miniature::MiniatureTab::from_idx(*app_state.miniature_tab.read());
+                            let target_tab = super::miniature::MiniatureTab::from_idx(tab_idx);
+                            let is_active = current_section == Section::Miniature
+                                && cur_mini.sidebar_bucket() == target_tab.sidebar_bucket();
+                            rsx! {
+                                button {
+                                    class: if is_active { "nav-subitem active" } else { "nav-subitem" },
+                                    onclick: move |_| {
+                                        app_state.section.set(Section::Miniature);
+                                        app_state.miniature_tab.set(tab_idx);
+                                    },
+                                    span { "{icon}" }
+                                    span { {current_locale.tr(label_fr, label_en)} }
+                                }
+                            }
+                        }
+                    }
                 }
 
                 div { class: "nav-group-label", "{current_locale.tr(\"Référence\", \"Reference\")}" }
@@ -387,6 +417,38 @@ pub fn StudioShell(services: AppServices) -> Element {
 
             if *app_state.command_palette_open.read() {
                 CommandPaletteModal {}
+            }
+
+            if let Some(ref task) = *app_state.busy_task.read() {
+                div {
+                    class: "busy-backdrop",
+                    onclick: move |evt| evt.stop_propagation(),
+                    div {
+                        class: "busy-modal",
+                        role: "dialog",
+                        "aria-busy": "true",
+                        div { class: "busy-header",
+                            span { class: "busy-spinner" }
+                            div { class: "busy-title-wrap",
+                                div { class: "busy-title", "{task.title}" }
+                                div { class: "busy-detail", "{task.detail}" }
+                            }
+                            if let Some(pct) = task.progress_pct {
+                                span { class: "busy-pct", "{pct}%" }
+                            }
+                        }
+                        div { class: "busy-progress-track",
+                            if let Some(pct) = task.progress_pct {
+                                div {
+                                    class: "busy-progress-fill",
+                                    style: "width: {pct}%;",
+                                }
+                            } else {
+                                div { class: "busy-progress-indeterminate" }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

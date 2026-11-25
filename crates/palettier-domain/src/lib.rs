@@ -27,6 +27,9 @@ pub mod catalog;
 /// Color spaces (RGB, Lab), linear light conversion, CIEDE2000 metric, and optical averaging.
 pub mod color;
 
+/// Local digital miniature colorization, scheme extraction, and glaze compositing.
+pub mod colorizer;
+
 /// Physical drying simulation, ambient climate impact, and fat-over-lean safety enforcement.
 pub mod drying;
 

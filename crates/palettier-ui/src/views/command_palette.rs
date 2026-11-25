@@ -147,6 +147,15 @@ pub fn CommandPaletteModal() -> Element {
             12,
         ),
         (
+            "🪄",
+            locale.tr(
+                "Figurine : Colorisation & Schéma sur fig non peinte",
+                "Miniature: Local Scheme Colorizer",
+            ),
+            Section::Miniature,
+            21,
+        ),
+        (
             "🧪",
             locale.tr(
                 "Mélangeur Kubelka-Munk (Calcul de ratios)",

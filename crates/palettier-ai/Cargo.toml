@@ -8,9 +8,15 @@ license.workspace = true
 [lints]
 workspace = true
 
+[features]
+default = []
+accelerate = ["palettier-diffusion/accelerate"]
+metal = ["palettier-diffusion/metal"]
+
 [dependencies]
 palettier-domain.workspace = true
 palettier-image.workspace = true
+palettier-diffusion.workspace = true
 indexmap.workspace = true
 reqwest.workspace = true
 serde.workspace = true

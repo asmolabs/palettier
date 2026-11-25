@@ -78,9 +78,7 @@ pub fn detect_mime_type(bytes: &[u8]) -> Option<&'static str> {
         .map(|format| format.to_mime_type())
 }
 
-/// Decodes an image into a [`PixelMap`] (`0xAARRGGBB`).
-pub fn decode(bytes: &[u8]) -> DomainResult<PixelMap> {
-    let img = read_bounded(bytes)?;
+fn dynamic_to_pixel_map(img: DynamicImage) -> DomainResult<PixelMap> {
     let rgba = img.to_rgba8();
     let width = rgba.width() as usize;
     let height = rgba.height() as usize;
@@ -91,6 +89,26 @@ pub fn decode(bytes: &[u8]) -> DomainResult<PixelMap> {
         argb.push(packed);
     }
     PixelMap::new(width, height, argb)
+}
+
+/// Decodes an image into a [`PixelMap`] (`0xAARRGGBB`).
+pub fn decode(bytes: &[u8]) -> DomainResult<PixelMap> {
+    dynamic_to_pixel_map(read_bounded(bytes)?)
+}
+
+/// Decodes an image and downscales it proportionally so its longest edge is at most `max_edge`.
+pub fn decode_resized(bytes: &[u8], max_edge: u32) -> DomainResult<PixelMap> {
+    let img = read_bounded(bytes)?;
+    let max_dim = img.width().max(img.height());
+    let resized = if max_dim > max_edge && max_edge > 0 {
+        let scale = (max_edge as f64) / (max_dim as f64);
+        let w = ((img.width() as f64 * scale).round() as u32).max(1);
+        let h = ((img.height() as f64 * scale).round() as u32).max(1);
+        img.resize_exact(w, h, FilterType::Triangle)
+    } else {
+        img
+    };
+    dynamic_to_pixel_map(resized)
 }
 
 /// Downscales an image to its maximum edge (`max_edge`) as JPEG, or returns the original

@@ -5,9 +5,10 @@ use crate::actions::mixer::{self, BenchMix};
 use crate::state::{AppServices, AppState};
 use crate::theme::{ColorSwatch, DeltaEBadge, PaintSwatch, SectionHeader};
 use dioxus::prelude::*;
+use palettier_ai::MixAdvice;
 use palettier_domain::color::{Rgb, delta_e_2000};
 use palettier_domain::mix::{MixResult, MixSuggestion, PaintPart};
-use palettier_domain::paint::Paint;
+use palettier_domain::paint::{Paint, PaintSystem};
 
 #[component]
 pub fn MixerView() -> Element {
@@ -119,6 +120,15 @@ pub fn MixerView() -> Element {
                         gamut_paints: mixer::gamut_paints(&palettes, effective_scope, &manual_parts.read(), &all_paints),
                         target_hex: target_hex.clone(),
                         best_achieved: suggestions().first().map(|s| s.color.to_hex()),
+                    }
+
+                    // Specialized Local AI Mix Chemist (palettier-mix)
+                    MixAiAdvisorCard {
+                        system,
+                        target_hex: target_hex.clone(),
+                        suggestions,
+                        manual_parts,
+                        scope_paints: mixer::gamut_paints(&palettes, effective_scope, &manual_parts.read(), &all_paints),
                     }
                 }
             }
@@ -421,6 +431,110 @@ fn MixerResultCard(
                         }
                     },
                     {locale.tr("+ Poser sur la palette", "+ Place on palette")}
+                }
+            }
+        }
+    }
+}
+
+/// Optional specialized local AI insight on pigment chemistry (`palettier-mix`).
+#[component]
+fn MixAiAdvisorCard(
+    system: PaintSystem,
+    target_hex: String,
+    suggestions: Signal<Vec<MixSuggestion>>,
+    manual_parts: Signal<Vec<PaintPart>>,
+    scope_paints: Vec<Paint>,
+) -> Element {
+    let mut state = use_context::<AppState>();
+    let services = use_context::<AppServices>();
+    let locale = *state.locale.read();
+    let mut running = use_signal(|| false);
+    let mut advice = use_signal(|| None::<MixAdvice>);
+
+    let ask_ai = move |_| {
+        if *running.read() {
+            return;
+        }
+        let target = Rgb::of_hex(&target_hex).unwrap_or(Rgb::new(128.0, 128.0, 128.0));
+        let sugs = suggestions.read().clone();
+        let bench = manual_parts.read().clone();
+        let pal = scope_paints.clone();
+        let svc = services.clone();
+        running.set(true);
+
+        spawn(async move {
+            let loc = *state.locale.read();
+            state.start_busy(
+                loc.tr("Analyse chimie des pigments", "Pigment Chemistry Analysis"),
+                loc.tr(
+                    "Consultation du modèle palettier-mix…",
+                    "Consulting specialized palettier-mix model…",
+                ),
+                None,
+            );
+            let res = svc
+                .mix_advisor
+                .advise(target, system, &sugs, &bench, &pal, loc)
+                .await;
+            running.set(false);
+            state.stop_busy();
+            match res {
+                Ok(a) => advice.set(Some(a)),
+                Err(e) => state.notify_error(e.message(loc)),
+            }
+        });
+    };
+
+    let can_analyze = !suggestions.read().is_empty() || !manual_parts.read().is_empty();
+
+    rsx! {
+        div { class: "card u-mt-12",
+            div { class: "row-between u-ai-center u-gap-8 u-fwrap-wrap",
+                div {
+                    h3 { class: "card-title u-m-0",
+                        {locale.tr("Conseil chimie des pigments (IA locale)", "Pigment Chemistry Advisor (Local AI)")}
+                    }
+                    p { class: "muted u-fs-11p5 u-mt-2",
+                        {locale.tr("Analyse opacité, pouvoir colorant, ombres/lumières sans boue et dilution (modèle palettier-mix).", "Evaluates opacity, tinting strength, clean shadow/highlight pairs & dilution (palettier-mix).")}
+                    }
+                }
+                button {
+                    class: "btn",
+                    disabled: *running.read() || !can_analyze,
+                    onclick: ask_ai,
+                    if *running.read() {
+                        {locale.tr("Analyse…", "Analyzing…")}
+                    } else {
+                        {locale.tr("🧠 Analyser ce mélange", "🧠 Analyze mixture")}
+                    }
+                }
+            }
+
+            if let Some(ref a) = *advice.read() {
+                div { class: "u-d-flex u-fd-column u-gap-6 u-mt-10 u-fs-12",
+                    div { class: "card-subtle",
+                        strong { {locale.tr("Verdict : ", "Verdict: ")} }
+                        span { "{a.verdict}" }
+                    }
+                    div { class: "card-subtle",
+                        strong { {locale.tr("Pigments & opacité : ", "Pigment chemistry: ")} }
+                        span { "{a.pigment_chemistry}" }
+                    }
+                    div { class: "grid-2",
+                        div { class: "card-subtle",
+                            strong { {locale.tr("Ombres propres : ", "Clean shadows: ")} }
+                            span { "{a.shadow_recipe}" }
+                        }
+                        div { class: "card-subtle",
+                            strong { {locale.tr("Éclaircissement : ", "Clean highlights: ")} }
+                            span { "{a.highlight_recipe}" }
+                        }
+                    }
+                    div { class: "card-subtle",
+                        strong { {locale.tr("Dilution & pose : ", "Dilution & application: ")} }
+                        span { "{a.consistency_tip}" }
+                    }
                 }
             }
         }

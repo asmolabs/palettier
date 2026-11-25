@@ -46,6 +46,19 @@ pub trait ChatEngine: Send + Sync {
         images: &[ImageAttachment],
         schema: Option<&Value>,
     ) -> DomainResult<String>;
+
+    /// Runs a domain-specialized prompt, preferring an installed specialized local model
+    /// (such as `palettier-fig` or `palettier-mix`) when supported and falling back to `complete`.
+    async fn complete_specialized(
+        &self,
+        _preferred_ollama_model: &str,
+        system: &str,
+        user: &str,
+        images: &[ImageAttachment],
+        schema: Option<&Value>,
+    ) -> DomainResult<String> {
+        self.complete(system, user, images, schema).await
+    }
 }
 
 fn default_http_client() -> DomainResult<Client> {
@@ -391,19 +404,53 @@ impl ChatEngine for ChatEngines {
         schema: Option<&Value>,
     ) -> DomainResult<String> {
         let active = self.settings();
+        self.dispatch(&active, system, user, images, schema).await
+    }
+
+    async fn complete_specialized(
+        &self,
+        preferred_ollama_model: &str,
+        system: &str,
+        user: &str,
+        images: &[ImageAttachment],
+        schema: Option<&Value>,
+    ) -> DomainResult<String> {
+        let mut active = self.settings();
+        if active.provider == AiProvider::Ollama
+            && let Ok(tags) = ModelCatalog::new().available_for(&active).await
+            && let Some(found) = tags.into_iter().find(|m| {
+                let bare = m.id.split(':').next().unwrap_or(&m.id);
+                bare.eq_ignore_ascii_case(preferred_ollama_model)
+            })
+        {
+            active.model = found.id;
+        }
+        self.dispatch(&active, system, user, images, schema).await
+    }
+}
+
+impl ChatEngines {
+    async fn dispatch(
+        &self,
+        active: &AiSettings,
+        system: &str,
+        user: &str,
+        images: &[ImageAttachment],
+        schema: Option<&Value>,
+    ) -> DomainResult<String> {
         match active.provider {
             AiProvider::Ollama => {
-                OllamaEngine::new(self.client.clone(), active)
+                OllamaEngine::new(self.client.clone(), active.clone())
                     .complete(system, user, images, schema)
                     .await
             }
             AiProvider::OpenAi => {
-                OpenAiEngine::new(self.client.clone(), active)
+                OpenAiEngine::new(self.client.clone(), active.clone())
                     .complete(system, user, images, schema)
                     .await
             }
             AiProvider::Gemini => {
-                GeminiEngine::new(self.client.clone(), active)
+                GeminiEngine::new(self.client.clone(), active.clone())
                     .complete(system, user, images, schema)
                     .await
             }

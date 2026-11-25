@@ -227,3 +227,62 @@ pub fn SectionIcon(section: Section, class: Option<String>) -> Element {
         },
     }
 }
+
+/// Bespoke brand emblem for Palettier (palette, pigment wells, and Kolinsky brush).
+#[component]
+pub fn AppLogo() -> Element {
+    rsx! {
+        svg {
+            class: "app-logo-svg",
+            view_box: "0 0 64 64",
+            width: "36",
+            height: "36",
+            fill: "none",
+            defs {
+                linearGradient { id: "pal-bg", x1: "8", y1: "4", x2: "56", y2: "60", gradient_units: "userSpaceOnUse",
+                    stop { offset: "0%", stop_color: "#2B211B" }
+                    stop { offset: "55%", stop_color: "#1D1714" }
+                    stop { offset: "100%", stop_color: "#120E0C" }
+                }
+                linearGradient { id: "pal-rim", x1: "6", y1: "6", x2: "58", y2: "58", gradient_units: "userSpaceOnUse",
+                    stop { offset: "0%", stop_color: "#F0B878", stop_opacity: "0.55" }
+                    stop { offset: "100%", stop_color: "#8C4F28", stop_opacity: "0.25" }
+                }
+                linearGradient { id: "pal-board", x1: "14", y1: "14", x2: "50", y2: "52", gradient_units: "userSpaceOnUse",
+                    stop { offset: "0%", stop_color: "#FAF4EA" }
+                    stop { offset: "65%", stop_color: "#EFE4D2" }
+                    stop { offset: "100%", stop_color: "#D8C5A8" }
+                }
+                linearGradient { id: "pal-wood", x1: "34", y1: "26", x2: "56", y2: "8", gradient_units: "userSpaceOnUse",
+                    stop { offset: "0%", stop_color: "#B06633" }
+                    stop { offset: "100%", stop_color: "#E6A968" }
+                }
+            }
+            rect { x: "2", y: "2", width: "60", height: "60", rx: "15", fill: "url(#pal-bg)", stroke: "url(#pal-rim)", stroke_width: "1.5" }
+            circle { cx: "31", cy: "33", r: "20", fill: "#E2A05F", fill_opacity: "0.08" }
+            path {
+                fill: "url(#pal-board)",
+                stroke: "#B68B5E",
+                stroke_opacity: "0.45",
+                stroke_width: "1",
+                d: "M 31 12 C 43.2 12 52 19.8 52 30.2 C 52 36.2 48.2 39.2 44.2 39.2 C 41.2 39.2 39.8 40.9 40.4 43.4 C 41.1 46.4 39.2 51.2 32.5 51.8 C 20.6 52.8 11.5 44.1 11.5 32.2 C 11.5 20.4 20.2 12 31 12 Z",
+            }
+            ellipse { cx: "32.2", cy: "44.2", rx: "3.5", ry: "2.7", fill: "#1A1411", stroke: "#B68B5E", stroke_opacity: "0.5", stroke_width: "0.9" }
+            circle { cx: "19.5", cy: "34.5", r: "3.7", fill: "#E3A535" }
+            circle { cx: "18.6", cy: "33.5", r: "1.1", fill: "#FFF4D6", fill_opacity: "0.65" }
+            circle { cx: "22.8", cy: "23.2", r: "3.7", fill: "#CC4B37" }
+            circle { cx: "21.9", cy: "22.2", r: "1.1", fill: "#FFD9D2", fill_opacity: "0.65" }
+            circle { cx: "33.2", cy: "19.2", r: "3.7", fill: "#2A9D8F" }
+            circle { cx: "32.3", cy: "18.2", r: "1.1", fill: "#D4F5EF", fill_opacity: "0.65" }
+            circle { cx: "43.5", cy: "24.2", r: "3.5", fill: "#2E649B" }
+            circle { cx: "42.7", cy: "23.3", r: "1.0", fill: "#CFE5FA", fill_opacity: "0.65" }
+            g { stroke_linecap: "round", stroke_linejoin: "round",
+                path { d: "M 33 35 L 52.5 15.5", stroke: "#1A1411", stroke_opacity: "0.22", stroke_width: "4.2" }
+                path { d: "M 37.5 30 L 53.5 14", stroke: "url(#pal-wood)", stroke_width: "3.6" }
+                path { d: "M 33.8 33.7 L 37.5 30", stroke: "#E9CFA2", stroke_width: "3.2" }
+                path { d: "M 28.8 38.8 C 30.2 35.6 32.1 33.6 34.4 33.1 L 34.9 33.6 C 34.2 35.8 32.1 37.5 28.8 38.8 Z", fill: "#462F24" }
+                path { d: "M 28.8 38.8 C 29.6 37.0 30.6 35.8 31.8 35.2 L 32.4 35.8 C 31.6 37.0 30.4 38.0 28.8 38.8 Z", fill: "#CC4B37" }
+            }
+        }
+    }
+}

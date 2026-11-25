@@ -14,7 +14,7 @@ async fn sidebar_opens_every_screen() {
         ("Mélangeur", "Mélangeur & Simulateur Kubelka-Munk"),
         ("Pipette", "Pipette & Relevés sur référence"),
         ("Assistant IA", "Assistant de plan de peinture"),
-        ("Figurine & Weathering", "Atelier Figurine & Modélisme"),
+        ("Atelier Figurine", "Atelier Figurine & Modélisme"),
         ("Catalogue", "Catalogue des peintures à l'huile"),
         ("Séchage", "Calculateur de séchage à l'huile"),
         ("Recettes", "Recettes & séquences d'étapes"),
@@ -166,4 +166,26 @@ async fn command_palette_follows_the_system_and_the_language() {
     ui.press_cmd("k").await;
     ui.assert_shows("Esc to close").await;
     ui.assert_hides("Échap pour fermer").await;
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn busy_overlay_renders_progress_and_clears_on_stop() {
+    let mut ui = Ui::studio().await;
+    assert!(ui.find_class("busy-backdrop").is_none());
+
+    ui.set_state(|s| s.start_busy("Téléchargement poids", "(1/3) ae.safetensors — 128 / 335 Mo", Some(38)))
+        .await;
+    assert!(ui.find_class("busy-backdrop").is_some());
+    ui.assert_shows("Téléchargement poids").await;
+    ui.assert_shows("(1/3) ae.safetensors — 128 / 335 Mo").await;
+    ui.assert_shows("38%").await;
+
+    ui.set_state(|s| s.update_busy("Étape débruitage 9/18", Some(62)))
+        .await;
+    ui.assert_shows("Étape débruitage 9/18").await;
+    ui.assert_shows("62%").await;
+
+    ui.set_state(|s| s.stop_busy()).await;
+    assert!(ui.find_class("busy-backdrop").is_none());
+    ui.assert_hides("Téléchargement poids").await;
 }

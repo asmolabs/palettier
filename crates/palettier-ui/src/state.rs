@@ -2,8 +2,9 @@
 
 use dioxus::prelude::*;
 use palettier_ai::{
-    AiSettings, AiSettingsStore, ChatEngines, ModelCatalog, PaintingPlanService, SampledZone,
-    TubeRecognitionService,
+    AiSettings, AiSettingsStore, ChatEngines, ImageGenService, ImageGenSettings,
+    ImageGenSettingsStore, MixAdvisorService, ModelCatalog, PaintingPlanService, SampledZone,
+    SchemeAdvisorService, TubeRecognitionService,
 };
 use palettier_data::{
     BackupExporter, BackupImporter, CatalogSeeder, Database, SeaOrmPaintCatalogRepository,
@@ -137,7 +138,7 @@ impl Section {
 
     pub fn label(&self, locale: Locale) -> &'static str {
         match self {
-            Self::Miniature => locale.tr("Figurine & Weathering", "Miniatures & Weathering"),
+            Self::Miniature => locale.tr("Atelier Figurine", "Miniature Studio"),
             Self::Today => locale.tr("Aujourd'hui", "Today"),
             Self::Projects => locale.tr("Projets", "Projects"),
             Self::Palettes => locale.tr("Palettes", "Palettes"),
@@ -183,6 +184,10 @@ pub struct AppServices {
     pub chat_engines: Arc<ChatEngines>,
     pub plan_service: Arc<PaintingPlanService>,
     pub recognition_service: Arc<TubeRecognitionService>,
+    pub scheme_advisor: Arc<SchemeAdvisorService>,
+    pub mix_advisor: Arc<MixAdvisorService>,
+    pub img_gen_store: Arc<ImageGenSettingsStore>,
+    pub image_gen_service: Arc<ImageGenService>,
     pub model_catalog: Arc<ModelCatalog>,
     pub drying_service: DryingTimeService,
     pub palette_mix_service: PaletteMixService,
@@ -235,6 +240,11 @@ impl AppServices {
         let chat_engines = Arc::new(ChatEngines::new(initial_ai)?);
         let plan_service = Arc::new(PaintingPlanService::new(chat_engines.clone()));
         let recognition_service = Arc::new(TubeRecognitionService::new(chat_engines.clone()));
+        let scheme_advisor = Arc::new(SchemeAdvisorService::new(chat_engines.clone()));
+        let mix_advisor = Arc::new(MixAdvisorService::new(chat_engines.clone()));
+        let img_gen_store = Arc::new(ImageGenSettingsStore::new(settings.clone()));
+        let image_gen_service =
+            Arc::new(ImageGenService::new(ai_store.clone(), img_gen_store.clone())?);
         let model_catalog = Arc::new(ModelCatalog::new());
 
         Ok(Self {
@@ -250,6 +260,10 @@ impl AppServices {
             chat_engines,
             plan_service,
             recognition_service,
+            scheme_advisor,
+            mix_advisor,
+            img_gen_store,
+            image_gen_service,
             model_catalog,
             drying_service: DryingTimeService::default(),
             palette_mix_service: PaletteMixService::default(),
@@ -288,6 +302,14 @@ pub struct ToastNotice {
     pub is_error: bool,
 }
 
+/// Active blocking heavy task shown as a global progress overlay across the app.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BusyNotice {
+    pub title: String,
+    pub detail: String,
+    pub progress_pct: Option<u8>,
+}
+
 #[derive(Clone, Copy)]
 pub struct AppState {
     pub section: Signal<Section>,
@@ -300,7 +322,9 @@ pub struct AppState {
     pub mixes: Signal<Vec<PaletteMix>>,
     pub workshop: Signal<Workshop>,
     pub ai_settings: Signal<AiSettings>,
+    pub image_gen_settings: Signal<ImageGenSettings>,
     pub toast: Signal<Option<ToastNotice>>,
+    pub busy_task: Signal<Option<BusyNotice>>,
     pub sampled_zones: Signal<Vec<SampledZone>>,
     pub mixer_target_hex: Signal<String>,
     pub last_sampled_hex: Signal<Option<String>>,
@@ -401,6 +425,9 @@ impl AppState {
             services.chat_engines.configure(ai.clone());
             self.ai_settings.set(ai);
         }
+        if let Ok(img_cfg) = services.img_gen_store.load().await {
+            self.image_gen_settings.set(img_cfg);
+        }
         self.loaded.set(true);
     }
 
@@ -475,6 +502,35 @@ impl AppState {
     /// Shows a status toast and auto-dismisses it after 5 seconds unless replaced.
     pub fn notify(&mut self, msg: impl Into<String>) {
         self.push_toast(msg.into(), false);
+    }
+
+    /// Starts the global blocking progress overlay with a task title and initial status.
+    pub fn start_busy(&mut self, title: impl Into<String>, detail: impl Into<String>, progress_pct: Option<u8>) {
+        self.busy_task.set(Some(BusyNotice {
+            title: title.into(),
+            detail: detail.into(),
+            progress_pct: progress_pct.map(|p| p.min(100)),
+        }));
+    }
+
+    /// Updates the currently shown blocking task's detail text and optional progress %.
+    pub fn update_busy(&mut self, detail: impl Into<String>, progress_pct: Option<u8>) {
+        let current_title = self
+            .busy_task
+            .peek()
+            .as_ref()
+            .map(|b| b.title.clone())
+            .unwrap_or_default();
+        self.busy_task.set(Some(BusyNotice {
+            title: current_title,
+            detail: detail.into(),
+            progress_pct: progress_pct.map(|p| p.min(100)),
+        }));
+    }
+
+    /// Dismisses the global blocking progress overlay.
+    pub fn stop_busy(&mut self) {
+        self.busy_task.set(None);
     }
 
     /// Shows an error-styled status toast and auto-dismisses it after 5 seconds unless replaced.

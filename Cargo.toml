@@ -5,9 +5,11 @@ members = [
     "crates/palettier-image",
     "crates/palettier-data",
     "crates/palettier-ai",
+    "crates/palettier-diffusion",
     "crates/palettier-ui",
     "crates/palettier-cli",
 ]
+exclude = ["vendor"]
 
 [workspace.package]
 version = "0.1.0"
@@ -30,6 +32,7 @@ palettier-domain = { path = "crates/palettier-domain" }
 palettier-image = { path = "crates/palettier-image" }
 palettier-data = { path = "crates/palettier-data" }
 palettier-ai = { path = "crates/palettier-ai" }
+palettier-diffusion = { path = "crates/palettier-diffusion" }
 
 # Core & Domain
 rayon = "1.12"
@@ -92,3 +95,7 @@ lto = "thin"
 codegen-units = 1
 strip = "symbols"
 panic = "abort"
+
+# Metal quantized-matmul offset fix, see vendor/README.md.
+[patch.crates-io]
+candle-core = { path = "vendor/candle-core" }
