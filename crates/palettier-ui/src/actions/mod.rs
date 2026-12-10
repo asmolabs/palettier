@@ -12,6 +12,7 @@
 
 pub mod assistant;
 pub mod catalog;
+pub mod color_scheme;
 pub mod drying;
 pub mod eyedropper;
 pub mod mixer;

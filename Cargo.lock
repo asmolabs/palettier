@@ -5518,7 +5518,6 @@ dependencies = [
  "dirs 7.0.0",
  "palettier-ai",
  "palettier-data",
- "palettier-diffusion",
  "palettier-domain",
  "palettier-image",
  "rfd 0.18.0",

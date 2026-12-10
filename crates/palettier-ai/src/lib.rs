@@ -29,6 +29,16 @@ pub mod engine;
 /// Hybrid miniature image-to-image preview generation (ComfyUI local/Docker & Gemini Image).
 pub mod image_gen;
 
+/// Local FLUX.1-Kontext weight management (presets, download, inspection, device), re-exported
+/// so the UI only depends on `palettier-ai` and never on the diffusion engine directly.
+pub mod native_weights {
+    pub use palettier_diffusion::{
+        NativeModelPreset, PresetWeightStatus, WeightDownloadProgress, WeightFileStatus,
+        default_models_dir, device_summary, download_preset_weights_with_progress,
+        effective_models_dir, inspect_preset_weights,
+    };
+}
+
 /// Specialized local AI advice on pigment chemistry and Kubelka-Munk mixes.
 pub mod mix_advisor;
 

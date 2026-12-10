@@ -6,7 +6,7 @@ use palettier_ai::{
     AiProvider, AiSettings, AiSpecialization, ComfyWorkflowProfile, ImageGenBackend,
     ImageGenSettings, ModelOption, create_specialized_in_ollama,
 };
-use palettier_diffusion::{
+use palettier_ai::native_weights::{
     NativeModelPreset, WeightDownloadProgress, device_summary,
     download_preset_weights_with_progress, effective_models_dir, inspect_preset_weights,
 };

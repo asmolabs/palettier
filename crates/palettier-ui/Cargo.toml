@@ -13,7 +13,6 @@ palettier-domain.workspace = true
 palettier-image.workspace = true
 palettier-data.workspace = true
 palettier-ai.workspace = true
-palettier-diffusion.workspace = true
 dioxus.workspace = true
 tokio.workspace = true
 rfd.workspace = true
@@ -27,4 +26,3 @@ secrecy.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 palettier-ai = { workspace = true, features = ["metal"] }
-palettier-diffusion = { workspace = true, features = ["metal"] }

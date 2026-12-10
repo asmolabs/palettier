@@ -9,7 +9,8 @@ use crate::theme::{ColorSwatch, DeltaEBadge};
 use base64::Engine as _;
 use chrono::Utc;
 use dioxus::prelude::*;
-use palettier_ai::{ImageGenBackend, ImageGenRequest, SampledZone};
+use crate::actions::color_scheme as actions;
+use palettier_ai::{ImageGenBackend, SampledZone};
 use palettier_domain::color::Rgb;
 use palettier_domain::colorizer::{
     BrushMode, ColorizerCanvas, SchemePreset, SchemeZone, demo_unpainted_miniature,
@@ -148,7 +149,7 @@ fn ref_maps(s: ColorSchemeState) -> Vec<PixelMap> {
     s.ref_photos.read().iter().map(|(_, _, pm)| pm.clone()).collect()
 }
 
-/// Inputs of one painted-preview render.
+/// Inputs of one painted-preview render (owned, so the job can move into `spawn`).
 struct RenderJob {
     svc: AppServices,
     unpainted: PixelMap,
@@ -160,6 +161,19 @@ struct RenderJob {
     constrain: bool,
     /// Replace the notes card with the renderer's notes (keeps the analysis notes otherwise).
     overwrite_notes: bool,
+}
+
+impl RenderJob {
+    fn inputs(&self, locale: Locale) -> actions::SchemeInputs<'_> {
+        actions::SchemeInputs {
+            unpainted: &self.unpainted,
+            references: &self.refs,
+            prompt: &self.prompt,
+            palette: &self.candidates,
+            constrain: self.constrain,
+            locale,
+        }
+    }
 }
 
 /// Runs the configured image generator with live progress, then shows the painted preview.
@@ -178,19 +192,7 @@ async fn render_painted_preview(mut state: AppState, mut s: ColorSchemeState, jo
         None,
     );
     let (tx, mut rx) = tokio::sync::watch::channel((None::<u8>, init_msg));
-    let ref_slices: Vec<&PixelMap> = job.refs.iter().collect();
-    let fut = job.svc.image_gen_service.generate_with_progress(
-        ImageGenRequest {
-            unpainted: &job.unpainted,
-            references: &ref_slices,
-            prompt_text: &job.prompt,
-            scheme: &job.scheme,
-            palette: &job.candidates,
-            constrain_palette: job.constrain,
-            locale: loc,
-        },
-        Some(tx),
-    );
+    let fut = actions::render_preview(&job.svc, job.inputs(loc), &job.scheme, Some(tx));
     tokio::pin!(fut);
     let res = loop {
         tokio::select! {
@@ -426,17 +428,21 @@ pub(super) fn ColorSchemeStudio(candidates: Vec<Paint>, palette_name: String) ->
         };
         let refs = ref_maps(s);
         let prompt = s.prompt_text.read().clone();
-        if refs.is_empty() && prompt.trim().is_empty() {
-            state.notify_error(locale.tr(
-                "Ajoutez au moins une image de référence ou une description du schéma.",
-                "Add at least one reference image or a scheme description.",
-            ));
+        if let Err(e) = actions::check_proposal_inputs(&refs, &prompt) {
+            state.notify_error(e.message(locale));
             return;
         }
         s.img_gen_running.set(true);
-        let svc = svc_for_full.clone();
-        let cands = cands_for_full.clone();
-        let constrain = *s.constrain_palette.read();
+        let mut job = RenderJob {
+            svc: svc_for_full.clone(),
+            unpainted,
+            refs,
+            prompt,
+            scheme: Vec::new(),
+            candidates: cands_for_full.clone(),
+            constrain: *s.constrain_palette.read(),
+            overwrite_notes: false,
+        };
 
         spawn(async move {
             let loc = *state.locale.read();
@@ -448,66 +454,40 @@ pub(super) fn ColorSchemeStudio(candidates: Vec<Paint>, palette_name: String) ->
                 ),
                 None,
             );
-            let ref_slices: Vec<&PixelMap> = refs.iter().collect();
-            let advised = svc
-                .scheme_advisor
-                .advise(Some(&unpainted), &ref_slices, &prompt, &cands, constrain, loc)
-                .await;
-            let zones = match advised {
-                Ok(proposed) => {
-                    s.ai_notes
-                        .set(Some((proposed.title.clone(), proposed.general_notes.clone())));
-                    if let Some(ref mut canvas) = *s.canvas.write() {
-                        if proposed.anchors.is_empty() {
-                            canvas.auto_segment(&proposed.zones);
-                        } else {
-                            canvas.apply_anchor_assignments(&proposed.anchors);
-                        }
-                    }
-                    proposed.zones
-                }
+            let analysed = actions::analyse_scheme(&job.svc, job.inputs(loc)).await;
+            state.stop_busy();
+            let scheme = match analysed {
+                Ok(scheme) => scheme,
                 Err(e) => {
-                    state.notify(format!(
-                        "{} ({})",
-                        loc.tr(
-                            "IA locale indisponible, analyse intégrée utilisée",
-                            "Local AI unavailable, built-in analysis used",
-                        ),
-                        e.message(loc)
-                    ));
-                    let zones = propose_scheme(&refs, &prompt, &cands, constrain, loc);
-                    s.ai_notes.set(None);
-                    if let Some(ref mut canvas) = *s.canvas.write() {
-                        canvas.auto_segment(&zones);
-                    }
-                    zones
+                    s.img_gen_running.set(false);
+                    state.notify_error(e.message(loc));
+                    return;
                 }
             };
-            state.stop_busy();
-            if zones.is_empty() {
-                s.img_gen_running.set(false);
-                state.notify_error(loc.tr(
-                    "Aucune couleur exploitable trouvée dans les références ou la description.",
-                    "No usable color found in the references or description.",
+            if let Some(reason) = &scheme.fallback_reason {
+                state.notify(format!(
+                    "{} ({reason})",
+                    loc.tr(
+                        "IA locale indisponible, analyse intégrée utilisée",
+                        "Local AI unavailable, built-in analysis used",
+                    )
                 ));
-                return;
             }
-            if let Some(first) = zones.first() {
+            s.ai_notes.set(scheme.notes.clone());
+            if let Some(ref mut canvas) = *s.canvas.write() {
+                if scheme.anchors.is_empty() {
+                    canvas.auto_segment(&scheme.zones);
+                } else {
+                    canvas.apply_anchor_assignments(&scheme.anchors);
+                }
+            }
+            if let Some(first) = scheme.zones.first() {
                 s.active_zone_id.set(first.id);
             }
-            s.zones.set(zones.clone());
+            s.zones.set(scheme.zones.clone());
             rerender_preview(s);
 
-            let job = RenderJob {
-                svc,
-                unpainted,
-                refs,
-                prompt,
-                scheme: zones,
-                candidates: cands,
-                constrain,
-                overwrite_notes: false,
-            };
+            job.scheme = scheme.zones;
             render_painted_preview(state, s, job).await;
         });
     };
