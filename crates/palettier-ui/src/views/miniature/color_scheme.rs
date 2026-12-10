@@ -3,6 +3,7 @@
 //! constrain colors to the active palette with Kubelka-Munk mixes, refine zones by click/brush,
 //! compare before/after, and export directly to Mixer, Eyedropper, or a new Project.
 
+use palettier_i18n::ErrorText;
 use super::shared::open_in_mixer;
 use crate::state::{AppServices, AppState, Section};
 use crate::theme::{ColorSwatch, DeltaEBadge};

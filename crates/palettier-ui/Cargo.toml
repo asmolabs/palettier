@@ -10,6 +10,7 @@ workspace = true
 
 [dependencies]
 palettier-domain.workspace = true
+palettier-i18n.workspace = true
 palettier-image.workspace = true
 palettier-data.workspace = true
 palettier-ai.workspace = true

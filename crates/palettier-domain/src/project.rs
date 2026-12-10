@@ -1,6 +1,6 @@
 use crate::color::{Rgb, delta_e_2000};
 use crate::drying::Workshop;
-use crate::error::DomainError;
+use crate::error::{DomainError, ValueKind};
 use crate::i18n::Locale;
 use crate::paint::{DryingClass, LayerThickness, Paint, PaintSystem, Technique, Ventilation};
 use crate::palette::Palette;
@@ -32,9 +32,7 @@ impl FromStr for LayerKind {
         match s.trim().to_uppercase().as_str() {
             "LADDER" | "" => Ok(LayerKind::Ladder),
             "ACCENT" => Ok(LayerKind::Accent),
-            other => Err(DomainError::InvalidArgument(format!(
-                "LayerKind inconnu : {other}"
-            ))),
+            other => Err(DomainError::unknown_value(ValueKind::LayerKind, other)),
         }
     }
 }
@@ -222,9 +220,7 @@ impl FromStr for PhotoRole {
             "PIECE" | "" => Ok(PhotoRole::Piece),
             "REFERENCE" => Ok(PhotoRole::Reference),
             "PROGRESS" => Ok(PhotoRole::Progress),
-            other => Err(DomainError::InvalidArgument(format!(
-                "PhotoRole inconnu : {other}"
-            ))),
+            other => Err(DomainError::unknown_value(ValueKind::PhotoRole, other)),
         }
     }
 }

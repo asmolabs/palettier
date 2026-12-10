@@ -1,3 +1,4 @@
+use palettier_i18n::ErrorText;
 use crate::actions::settings::{self as actions, ImportFailure};
 use crate::state::{AppServices, AppState, ThemeMode};
 use crate::theme::SectionHeader;

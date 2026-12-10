@@ -10,6 +10,7 @@ workspace = true
 
 [dependencies]
 palettier-domain.workspace = true
+palettier-i18n.workspace = true
 sea-orm.workspace = true
 sea-orm-migration.workspace = true
 tokio.workspace = true

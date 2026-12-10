@@ -1,5 +1,6 @@
 //! The open piece: its toolbar, tubes, warnings, zones, progress check and photo journal.
 
+use palettier_i18n::ErrorText;
 use super::projects::ProjectUi;
 use super::zones::ZoneCard;
 use crate::actions::projects;

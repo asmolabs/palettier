@@ -3,7 +3,7 @@
 use super::medium::Medium;
 use super::properties::{LayerThickness, PaintSystem};
 use super::{fold, strip_accents};
-use crate::error::DomainError;
+use crate::error::{DomainError, ValueKind};
 use crate::i18n::Locale;
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -494,7 +494,7 @@ impl FromStr for Technique {
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         Self::parse(s)
-            .ok_or_else(|| DomainError::InvalidArgument(format!("Technique inconnue : {}", s.trim())))
+            .ok_or_else(|| DomainError::unknown_value(ValueKind::Technique, s.trim()))
     }
 }
 

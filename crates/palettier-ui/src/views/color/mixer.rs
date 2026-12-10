@@ -1,5 +1,6 @@
 //! The mixer: a free bench on the left, the inverse Kubelka-Munk solver on the right.
 
+use palettier_i18n::ErrorText;
 use super::mixer_solver::{GamutMapCard, MixerSolverCard};
 use crate::actions::mixer::{self, BenchMix};
 use crate::state::{AppServices, AppState};

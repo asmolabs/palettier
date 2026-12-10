@@ -1,6 +1,7 @@
 //! Color scheme studio: from references and a description to named color zones, then to a
 //! painted preview rendered by the configured image generator.
 
+use palettier_i18n::ErrorText;
 use crate::state::AppServices;
 use palettier_ai::{GeneratedPreview, ImageGenRequest};
 use palettier_domain::colorizer::{SchemeZone, propose_scheme};

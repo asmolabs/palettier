@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "crates/palettier-domain",
+    "crates/palettier-i18n",
     "crates/palettier-image",
     "crates/palettier-data",
     "crates/palettier-ai",
@@ -29,6 +30,7 @@ todo = "warn"
 
 [workspace.dependencies]
 palettier-domain = { path = "crates/palettier-domain" }
+palettier-i18n = { path = "crates/palettier-i18n" }
 palettier-image = { path = "crates/palettier-image" }
 palettier-data = { path = "crates/palettier-data" }
 palettier-ai = { path = "crates/palettier-ai" }

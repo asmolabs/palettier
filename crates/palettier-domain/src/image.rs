@@ -1,5 +1,5 @@
 use crate::color::{Lab, Rgb, average, delta_e_2000_lab, linear_to_srgb, srgb_to_linear};
-use crate::error::{DomainError, DomainResult};
+use crate::error::{DomainError, DomainResult, RuleViolation};
 use crate::i18n::Locale;
 use crate::project::DominantColour;
 
@@ -64,10 +64,11 @@ pub struct PixelMap {
 impl PixelMap {
     pub fn new(width: usize, height: usize, argb: Vec<u32>) -> DomainResult<Self> {
         if argb.len() != width * height {
-            return Err(DomainError::localized(
-                format!("{} pixels pour {}×{}", argb.len(), width, height),
-                format!("{} pixels for {}×{}", argb.len(), width, height),
-            ));
+            return Err(DomainError::Rule(RuleViolation::PixelCountMismatch {
+                pixels: argb.len(),
+                width,
+                height,
+            }));
         }
         Ok(Self {
             width,

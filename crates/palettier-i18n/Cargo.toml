@@ -1,0 +1,13 @@
+[package]
+name = "palettier-i18n"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "User-facing wording (French / English) for Palettier domain errors"
+
+[lints]
+workspace = true
+
+[dependencies]
+palettier-domain.workspace = true

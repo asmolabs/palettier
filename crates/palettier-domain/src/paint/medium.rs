@@ -1,7 +1,7 @@
 //! Thinners, oils, and acrylic mediums used to modify paint flow, transparency, and drying.
 
 use super::properties::PaintSystem;
-use crate::error::DomainError;
+use crate::error::{DomainError, ValueKind};
 use crate::i18n::Locale;
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -262,9 +262,7 @@ impl FromStr for Medium {
             "ACRYLIC_GLAZE_MEDIUM" => Ok(Medium::AcrylicGlazeMedium),
             "FLOW_IMPROVER" => Ok(Medium::FlowImprover),
             "RETARDER" => Ok(Medium::Retarder),
-            other => Err(DomainError::InvalidArgument(format!(
-                "Medium inconnu : {other}"
-            ))),
+            other => Err(DomainError::unknown_value(ValueKind::Medium, other)),
         }
     }
 }

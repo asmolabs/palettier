@@ -1,6 +1,6 @@
 //! Core paint physical and studio properties: drying speed, opacity, thickness, ventilation, and paint system.
 
-use crate::error::DomainError;
+use crate::error::{DomainError, ValueKind};
 use crate::i18n::Locale;
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -90,9 +90,7 @@ impl FromStr for DryingClass {
             "MEDIUM" => Ok(DryingClass::Medium),
             "SLOW" => Ok(DryingClass::Slow),
             "VERY_SLOW" => Ok(DryingClass::VerySlow),
-            other => Err(DomainError::InvalidArgument(format!(
-                "DryingClass inconnue : {other}"
-            ))),
+            other => Err(DomainError::unknown_value(ValueKind::DryingClass, other)),
         }
     }
 }
@@ -177,9 +175,7 @@ impl FromStr for Opacity {
             "SEMI_TRANSPARENT" => Ok(Opacity::SemiTransparent),
             "SEMI_OPAQUE" => Ok(Opacity::SemiOpaque),
             "OPAQUE" => Ok(Opacity::Opaque),
-            other => Err(DomainError::InvalidArgument(format!(
-                "Opacity inconnue : {other}"
-            ))),
+            other => Err(DomainError::unknown_value(ValueKind::Opacity, other)),
         }
     }
 }
@@ -259,9 +255,7 @@ impl FromStr for LayerThickness {
             "NORMAL" => Ok(LayerThickness::Normal),
             "THICK" => Ok(LayerThickness::Thick),
             "IMPASTO" => Ok(LayerThickness::Impasto),
-            other => Err(DomainError::InvalidArgument(format!(
-                "LayerThickness inconnue : {other}"
-            ))),
+            other => Err(DomainError::unknown_value(ValueKind::LayerThickness, other)),
         }
     }
 }
@@ -327,9 +321,7 @@ impl FromStr for Ventilation {
             "CONFINED" => Ok(Ventilation::Confined),
             "NORMAL" => Ok(Ventilation::Normal),
             "GOOD" => Ok(Ventilation::Good),
-            other => Err(DomainError::InvalidArgument(format!(
-                "Ventilation inconnue : {other}"
-            ))),
+            other => Err(DomainError::unknown_value(ValueKind::Ventilation, other)),
         }
     }
 }
@@ -394,9 +386,7 @@ impl FromStr for PaintSystem {
         match s.trim().to_uppercase().as_str() {
             "OIL" | "HUILE" | "" => Ok(PaintSystem::Oil),
             "ACRYLIC" | "ACRYLIQUE" => Ok(PaintSystem::Acrylic),
-            other => Err(DomainError::InvalidArgument(format!(
-                "Systeme de peinture inconnu : {other}"
-            ))),
+            other => Err(DomainError::unknown_value(ValueKind::PaintSystem, other)),
         }
     }
 }

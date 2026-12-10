@@ -1,5 +1,5 @@
 use crate::color::{Colorant, Lab, Rgb, delta_e_2000, delta_e_2000_lab};
-use crate::error::{DomainError, DomainResult};
+use crate::error::{DomainResult, RuleViolation};
 use crate::i18n::Locale;
 use crate::paint::{DryingClass, Opacity, Paint, PaintSystem};
 use indexmap::{IndexMap, IndexSet};
@@ -19,10 +19,7 @@ pub struct PaintPart {
 impl PaintPart {
     pub fn new(paint: Paint, parts: f64) -> DomainResult<Self> {
         if parts <= 0.0 {
-            return Err(DomainError::localized(
-                "La dose doit être strictement positive",
-                "Amount must be strictly positive",
-            ));
+            return Err(RuleViolation::NonPositiveAmount.into());
         }
         Ok(Self { paint, parts })
     }
@@ -160,19 +157,13 @@ pub fn recommended_max_paints(candidate_count: usize) -> usize {
 /// Simulates mixing weighted paints using subtractive Kubelka-Munk theory.
 pub fn mix_paints(parts: &[PaintPart]) -> DomainResult<MixResult> {
         if parts.is_empty() {
-            return Err(DomainError::localized(
-                "Un mélange demande au moins une peinture",
-                "A mix requires at least one paint",
-            ));
+            return Err(RuleViolation::EmptyMix.into());
         }
         if parts
             .iter()
             .any(|p| p.paint.system != parts[0].paint.system)
         {
-            return Err(DomainError::localized(
-                "On ne mélange pas huile et acrylique : l'une se dilue au solvant, l'autre à l'eau.",
-                "Do not mix oils and acrylics: one thins with solvent, the other with water.",
-            ));
+            return Err(RuleViolation::OilAcrylicMix.into());
         }
 
         let total_parts: f64 = parts.iter().map(|p| p.parts).sum();

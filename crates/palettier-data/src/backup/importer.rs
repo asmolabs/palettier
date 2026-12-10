@@ -1,3 +1,4 @@
+use palettier_i18n::ErrorText;
 use super::archive::BackupArchive;
 use super::model::{
     BackupDocument, BackupLayer, BackupPaint, BackupPaintRef, BackupPalette, BackupProject,

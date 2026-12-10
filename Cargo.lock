@@ -5455,6 +5455,7 @@ dependencies = [
  "indexmap",
  "keyring",
  "palettier-domain",
+ "palettier-i18n",
  "sea-orm",
  "sea-orm-migration",
  "secrecy",
@@ -5499,6 +5500,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "palettier-i18n"
+version = "0.1.0"
+dependencies = [
+ "palettier-domain",
+]
+
+[[package]]
 name = "palettier-image"
 version = "0.1.0"
 dependencies = [
@@ -5519,6 +5527,7 @@ dependencies = [
  "palettier-ai",
  "palettier-data",
  "palettier-domain",
+ "palettier-i18n",
  "palettier-image",
  "rfd 0.18.0",
  "secrecy",

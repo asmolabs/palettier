@@ -2,7 +2,7 @@ use crate::color::{Rgb, delta_e_2000};
 use crate::drying::{
     DryingContext, DryingEstimate, DryingTimeService, Workshop, waits_for_through_dry,
 };
-use crate::error::{DomainError, DomainResult};
+use crate::error::{DomainResult, RuleViolation};
 use crate::i18n::Locale;
 use crate::mix::{MixSuggestion, suggest_mixes};
 use crate::paint::{DryingClass, Paint, PaintSystem, Technique};
@@ -456,14 +456,7 @@ pub fn plan_from_sampled(
 ) -> DomainResult<PaintingPlan> {
     let usable: Vec<&ColourGroup> = groups.iter().filter(|g| !g.samples.is_empty()).collect();
     if usable.is_empty() {
-        return Err(DomainError::InvalidArgument(
-            locale
-                .tr(
-                    "Aucun point relevé : ajoutez au moins une couleur à un groupe.",
-                    "No sampled point: add at least one colour to a group.",
-                )
-                .to_string(),
-        ));
+        return Err(RuleViolation::NoSampledPoints.into());
     }
 
     let total_samples: usize = usable.iter().map(|g| g.samples.len()).sum();
@@ -644,10 +637,10 @@ mod tests {
     }
 
     #[test]
-    fn a_plan_without_samples_says_so_in_the_chosen_language() {
+    fn a_plan_without_samples_is_a_typed_rule_violation() {
         let empty = ColourGroup { samples: Vec::new(), ..group() };
         let err = plan_from_sampled("Hussard", None, &[empty], 3, Locale::En)
             .expect_err("nothing to plan");
-        assert!(err.to_string().contains("No sampled point"), "{err}");
+        assert_eq!(err, RuleViolation::NoSampledPoints.into());
     }
 }

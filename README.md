@@ -44,11 +44,13 @@ All crates enforce `#![forbid(unsafe_code)]`:
 
 ```
 ├── crates/
-│   ├── palettier-domain/   # Core domain entities, Kubelka-Munk physics, drying models, fat-over-lean rules, i18n
+│   ├── palettier-domain/   # Core domain entities, Kubelka-Munk physics, drying models, fat-over-lean rules, typed errors
+│   ├── palettier-i18n/     # French/English wording of domain errors (`ErrorText::message(locale)`)
 │   ├── palettier-image/    # Pixel decoding, linear light downsampling, k-means color extraction, grisaille/notan
 │   ├── palettier-data/     # SeaORM & SQLite persistence, catalog seeder, ZIP backup import/export
-│   ├── palettier-ai/       # Multimodal vision (Gemini/OpenAI/Ollama), plan generation & tube recognition
-│   ├── palettier-ui/       # Native desktop application built with Dioxus 0.6 Desktop
+│   ├── palettier-ai/       # Multimodal vision (Gemini/OpenAI/Ollama), plan generation, tube recognition, image generation
+│   ├── palettier-diffusion/ # Local FLUX.1-Kontext image generation (candle, Metal on macOS)
+│   ├── palettier-ui/       # Native desktop application built with Dioxus 0.7 Desktop
 │   └── palettier-cli/      # Command-line interface for batch tasks, catalog queries, and CLI workflows
 ├── packaging/              # Desktop bundle icon (`palettier.icns`)
 ├── Cargo.toml              # Cargo workspace configuration
