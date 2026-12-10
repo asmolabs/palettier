@@ -479,13 +479,91 @@ impl ColorizerCanvas {
     }
 }
 
-/// Extracts up to `max_colors` vibrant, deduplicated colors from reference [`PixelMap`] images.
+/// Keeps the pixels that likely belong to the subject: only a central ellipse is considered, and
+/// background colors (estimated from a strip along the image border) are dropped (CIE76 ΔE < 14). Returns the
+/// original map when that would leave too little (subject touching every edge, flat images).
+pub fn subject_pixels(map: &PixelMap) -> PixelMap {
+    if map.width < 16 || map.height < 16 || map.argb.len() != map.width * map.height {
+        return map.clone();
+    }
+    let strip = (map.width.min(map.height) * 6 / 100).max(2);
+    let mut border = Vec::new();
+    for y in 0..map.height {
+        for x in 0..map.width {
+            let edge = x < strip || y < strip || x >= map.width - strip || y >= map.height - strip;
+            if edge {
+                border.push(map.argb[y * map.width + x]);
+            }
+        }
+    }
+    let backdrop: Vec<crate::color::Lab> = ImagePalette::dominant(&square_map(border), 4)
+        .into_iter()
+        .filter(|d| d.share >= 0.08)
+        .map(|d| d.color.to_lab())
+        .collect();
+    if backdrop.is_empty() {
+        return map.clone();
+    }
+
+    let step = (map.width.max(map.height) / 240).max(1);
+    let mut kept = Vec::new();
+    let mut total = 0usize;
+    for y in (0..map.height).step_by(step) {
+        for x in (0..map.width).step_by(step) {
+            // The subject is almost always centred: ignore the outer corners and sides.
+            let nx = (x as f64 - map.width as f64 / 2.0) / (map.width as f64 * 0.42);
+            let ny = (y as f64 - map.height as f64 / 2.0) / (map.height as f64 * 0.48);
+            if nx * nx + ny * ny > 1.0 {
+                continue;
+            }
+            total += 1;
+            let px = map.argb[y * map.width + x];
+            let lab = argb_to_rgb(px).to_lab();
+            let near_backdrop = backdrop.iter().any(|b| {
+                let (dl, da, db) = (lab.l - b.l, lab.a - b.a, lab.b - b.b);
+                (dl * dl + da * da + db * db).sqrt() < 14.0
+            });
+            if !near_backdrop {
+                kept.push(px);
+            }
+        }
+    }
+    if kept.len() * 100 < total * 12 {
+        return map.clone();
+    }
+    square_map(kept)
+}
+
+fn argb_to_rgb(px: u32) -> Rgb {
+    Rgb::new(
+        ((px >> 16) & 0xFF) as f64 / 255.0,
+        ((px >> 8) & 0xFF) as f64 / 255.0,
+        (px & 0xFF) as f64 / 255.0,
+    )
+}
+
+/// Packs a flat pixel list into a roughly square [`PixelMap`] (dropping the incomplete last row).
+fn square_map(mut pixels: Vec<u32>) -> PixelMap {
+    let width = ((pixels.len() as f64).sqrt().ceil() as usize).max(1);
+    let height = (pixels.len() / width).max(1);
+    pixels.resize(width * height, 0xFF00_0000);
+    PixelMap {
+        width,
+        height,
+        argb: pixels,
+    }
+}
+
+/// Extracts up to `max_colors` vibrant, deduplicated colors from reference [`PixelMap`] images,
+/// ignoring the backdrop (see [`subject_pixels`]) so the subject's own colors come first.
 pub fn extract_reference_colors(maps: &[PixelMap], max_colors: usize) -> Vec<Rgb> {
     let mut picked: Vec<Rgb> = Vec::new();
     for map in maps {
-        let dominants = ImagePalette::dominant(map, 7);
+        let dominants = ImagePalette::dominant(&subject_pixels(map), 7);
         let chromatic: Vec<Rgb> = dominants
             .iter()
+            // Specks (< 5 % of the subject) are usually leftover backdrop or reflections.
+            .filter(|d| d.share >= 0.05)
             .map(|d| d.color)
             .filter(|c| {
                 let lab = c.to_lab();
@@ -510,6 +588,112 @@ pub fn extract_reference_colors(maps: &[PixelMap], max_colors: usize) -> Vec<Rgb
         }
     }
     picked
+}
+
+/// Painter / material color names that image models recognise reliably, with reference sRGB.
+const NAMED_COLORS: &[(&str, &str)] = &[
+    // Neutrals
+    ("pure white", "#F7F7F5"),
+    ("off-white", "#E9E6DD"),
+    ("ash grey", "#B2BEB5"),
+    ("stone grey", "#8C8A84"),
+    ("slate grey", "#6D7378"),
+    ("gunmetal grey", "#3E4449"),
+    ("charcoal", "#2E2F31"),
+    ("black", "#141414"),
+    // Bone, ivory, flesh
+    ("ivory", "#EFE6CF"),
+    ("bone white", "#DDD3BC"),
+    ("parchment", "#D6C7A1"),
+    ("pale flesh", "#E9C2A6"),
+    ("tan skin", "#C69A76"),
+    ("warm tan", "#B9845F"),
+    // Browns and earths
+    ("khaki", "#A89A6E"),
+    ("raw sienna", "#B5733C"),
+    ("ochre", "#C98F2C"),
+    ("burnt sienna", "#934A2D"),
+    ("chestnut brown", "#7B4A33"),
+    ("burnt umber", "#5C3A2A"),
+    ("raw umber", "#6E5A43"),
+    ("taupe", "#8B7B6E"),
+    ("sepia brown", "#4E3B2E"),
+    ("dark chocolate brown", "#3A2A22"),
+    ("leather brown", "#6B4A35"),
+    // Reds, pinks
+    ("oxblood red", "#5C1A1B"),
+    ("burgundy", "#6E1E2E"),
+    ("crimson", "#A3162B"),
+    ("scarlet red", "#C8261E"),
+    ("rust red", "#9A3F23"),
+    ("salmon pink", "#E39486"),
+    ("rose pink", "#C8768A"),
+    // Oranges, yellows
+    ("burnt orange", "#C2571E"),
+    ("orange", "#E07B24"),
+    ("golden yellow", "#E0B12E"),
+    ("lemon yellow", "#EBDD4C"),
+    ("sand", "#CDB98D"),
+    // Metals
+    ("gold", "#C9A23B"),
+    ("brass", "#B39B52"),
+    ("bronze", "#8C6239"),
+    ("copper", "#B26B3D"),
+    ("silver", "#B8BCC0"),
+    // Greens
+    ("olive drab", "#5B5A32"),
+    ("moss green", "#69753A"),
+    ("forest green", "#2F5233"),
+    ("emerald green", "#1F7A4D"),
+    ("sage green", "#93A487"),
+    ("verdigris", "#4E9A8E"),
+    // Blues, teals
+    ("teal", "#25706D"),
+    ("turquoise", "#3FA7A3"),
+    ("sky blue", "#86B6DA"),
+    ("steel blue", "#4F7397"),
+    ("cobalt blue", "#2353A8"),
+    ("ultramarine blue", "#2E3D9A"),
+    ("prussian blue", "#1D3352"),
+    ("navy blue", "#1C2547"),
+    // Purples
+    ("lavender", "#A99BC8"),
+    ("violet", "#6A4C9C"),
+    ("deep purple", "#3F2650"),
+    ("magenta", "#B23A86"),
+];
+
+/// Describes a color with the nearest painter / material name (`"burnt umber"`, `"bone white"`,
+/// `"cobalt blue"`), adding `dark` / `light` when the color is clearly off that reference. Image
+/// models read these names far more accurately than hex codes or coarse hue words.
+pub fn describe_color_en(color: Rgb) -> String {
+    let target = color.to_lab();
+    let mut best: Option<(&str, f64, f64)> = None;
+    for (name, hex) in NAMED_COLORS {
+        let Ok(reference) = Rgb::of_hex(hex) else {
+            continue;
+        };
+        let d = delta_e_2000(color, reference);
+        if best.is_none_or(|(_, bd, _)| d < bd) {
+            best = Some((name, d, reference.to_lab().l));
+        }
+    }
+    let Some((name, _, ref_l)) = best else {
+        return color.to_hex();
+    };
+    let dl = target.l - ref_l;
+    if dl < -12.0 && !name.starts_with("dark") && name != "black" {
+        format!("dark {name}")
+    } else if dl > 12.0 && !name.starts_with("pale") && !name.contains("white") {
+        format!("light {name}")
+    } else {
+        name.to_string()
+    }
+}
+
+/// English label for a scheme zone name (`"Visage / Peau"` → `"Face / Skin"`), for image prompts.
+pub fn zone_name_en(name: &str) -> String {
+    infer_zone_label(name, 0, Locale::En)
 }
 
 /// Parses a user scheme description (`"armure bleu impérial, cape rouge, or NMM"`) into `(zone_name, Rgb, source)`.
@@ -1230,6 +1414,44 @@ const COLOR_LEXICON: &[(&str, &str)] = &[
 ];
 
 const ZONE_NOUNS: &[(&str, &str, &str)] = &[
+    // Accessories first: "anneaux des cornes" is about the rings, not the horns.
+    ("anneau", "Anneaux", "Rings"),
+    ("anneaux", "Anneaux", "Rings"),
+    ("ring", "Anneaux", "Rings"),
+    ("rings", "Anneaux", "Rings"),
+    ("bracelet", "Bracelets", "Bracers"),
+    ("bracelets", "Bracelets", "Bracers"),
+    ("ceinture", "Ceinture", "Belt"),
+    ("belt", "Ceinture", "Belt"),
+    ("bijou", "Bijoux", "Jewelry"),
+    ("bijoux", "Bijoux", "Jewelry"),
+    ("tatouage", "Tatouages", "Tattoos"),
+    ("tatouages", "Tatouages", "Tattoos"),
+    ("tattoo", "Tatouages", "Tattoos"),
+    ("tattoos", "Tatouages", "Tattoos"),
+    ("corne", "Cornes", "Horns"),
+    ("cornes", "Cornes", "Horns"),
+    ("horn", "Cornes", "Horns"),
+    ("horns", "Cornes", "Horns"),
+    ("barbe", "Barbe", "Beard"),
+    ("beard", "Barbe", "Beard"),
+    ("cheveux", "Cheveux", "Hair"),
+    ("hair", "Cheveux", "Hair"),
+    ("fourrure", "Fourrure", "Fur"),
+    ("fur", "Fourrure", "Fur"),
+    ("plumes", "Plumes", "Feathers"),
+    ("feathers", "Plumes", "Feathers"),
+    ("yeux", "Yeux", "Eyes"),
+    ("oeil", "Yeux", "Eyes"),
+    ("eyes", "Yeux", "Eyes"),
+    ("dents", "Dents", "Teeth"),
+    ("teeth", "Dents", "Teeth"),
+    ("griffes", "Griffes", "Claws"),
+    ("claws", "Griffes", "Claws"),
+    ("ongles", "Ongles", "Nails"),
+    ("metal", "Métal", "Metal"),
+    ("os", "Os", "Bone"),
+    ("bone", "Os", "Bone"),
     ("visage", "Visage / Peau", "Face / Skin"),
     ("peau", "Peau", "Skin"),
     ("skin", "Peau", "Skin"),
@@ -1260,12 +1482,40 @@ const ZONE_NOUNS: &[(&str, &str, &str)] = &[
     ("parchment", "Parchemin", "Parchment"),
     ("socle", "Socle", "Base"),
     ("base", "Socle", "Base"),
+    ("pierre", "Pierre / Rocher", "Stone / Rock"),
+    ("roche", "Pierre / Rocher", "Stone / Rock"),
+    ("rocher", "Pierre / Rocher", "Stone / Rock"),
+    ("rock", "Pierre / Rocher", "Stone / Rock"),
+    ("stone", "Pierre / Rocher", "Stone / Rock"),
 ];
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::paint::PaintSystem;
+
+    #[test]
+    fn colors_are_described_in_plain_english() {
+        let d = |hex: &str| describe_color_en(Rgb::of_hex(hex).unwrap());
+        assert_eq!(d("#FFFFFF"), "pure white");
+        assert_eq!(d("#000000"), "black");
+        assert!(d("#808080").contains("grey"), "{}", d("#808080"));
+        assert!(d("#D02020").contains("red"), "{}", d("#D02020"));
+        assert!(d("#8B4513").contains("brown") || d("#8B4513").contains("sienna"), "{}", d("#8B4513"));
+        assert!(d("#1F2A6B").contains("blue"), "{}", d("#1F2A6B"));
+        assert!(d("#EDE3C8").contains("ivory") || d("#EDE3C8").contains("bone"), "{}", d("#EDE3C8"));
+        assert!(d("#2E7D32").contains("green"), "{}", d("#2E7D32"));
+        assert!(d("#C9A227").contains("gold") || d("#C9A227").contains("ochre"), "{}", d("#C9A227"));
+    }
+
+    #[test]
+    fn zone_names_translate_to_english_for_prompts() {
+        assert_eq!(zone_name_en("Visage / Peau"), "Face / Skin");
+        assert_eq!(zone_name_en("Cape"), "Cloak");
+        assert_eq!(zone_name_en("Cornes os"), "Horns");
+        assert_eq!(zone_name_en("Anneaux des cornes"), "Rings");
+        assert_eq!(zone_name_en("Métal / Détails"), "Metal");
+    }
 
     #[test]
     fn text_prompt_parses_french_english_and_hex() {

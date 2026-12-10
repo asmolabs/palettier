@@ -5,7 +5,6 @@ use palettier_domain::error::DomainResult;
 use palettier_domain::i18n::Locale;
 use palettier_domain::paint::Paint;
 use palettier_domain::palette::Palette;
-use palettier_domain::port::PaletteRepository;
 
 /// Catalog codes of the eight tubes of the Schmincke Norma Blue set 71200097.
 pub const NORMA_BLUE_SET: [&str; 8] = [
@@ -122,7 +121,6 @@ pub async fn delete_palette(services: &AppServices, id: i64) -> DomainResult<Vec
 #[cfg(test)]
 mod tests {
     use super::*;
-    use palettier_domain::port::PaintCatalogRepository;
 
     #[tokio::test]
     async fn creates_fills_and_deletes_a_palette() {

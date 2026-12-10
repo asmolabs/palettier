@@ -7,7 +7,6 @@ use palettier_domain::error::DomainResult;
 use palettier_domain::i18n::Locale;
 use palettier_domain::paint::{DryingClass, Paint, PaintSystem, Technique};
 use palettier_domain::palette::Palette;
-use palettier_domain::port::ProjectRepository;
 use palettier_domain::project::{
     LayerKind, ObservedColour, PhotoRole, Project, ProjectLayer, ProjectPhoto, ProjectZone,
     compare_progress,
@@ -322,7 +321,6 @@ pub fn starter_ladder(locale: Locale, hexes: [&str; 5], system: PaintSystem) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use palettier_domain::port::PaletteRepository;
 
     fn draft(name: &str, system: PaintSystem, palette: Option<Palette>) -> NewProject {
         NewProject {

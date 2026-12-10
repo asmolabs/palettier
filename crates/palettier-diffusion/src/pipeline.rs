@@ -37,6 +37,8 @@ pub struct NativeGenerationRequest {
     pub unpainted: PixelMap,
     pub reference: Option<PixelMap>,
     pub prompt: String,
+    /// Longest edge of the generated image in pixels (input is up- or down-scaled to it).
+    pub max_edge: usize,
     pub steps: usize,
     pub guidance: f64,
     pub seed: u64,
@@ -66,12 +68,12 @@ pub fn device_summary(locale: Locale) -> String {
     format!("{}: {label}", locale.tr("Accélération", "Acceleration"))
 }
 
-fn target_dimensions(w: usize, h: usize) -> (usize, usize) {
-    let max_edge = 512.0_f64;
-    let scale = (max_edge / (w.max(h).max(1) as f64)).min(1.0);
+fn target_dimensions(w: usize, h: usize, max_edge: usize) -> (usize, usize) {
+    let max_edge = max_edge.clamp(256, 1024) as f64;
+    let scale = max_edge / (w.max(h).max(1) as f64);
     let tw = ((w as f64 * scale) / 16.0).round().max(16.0) as usize * 16;
     let th = ((h as f64 * scale) / 16.0).round().max(16.0) as usize * 16;
-    (tw.min(768), th.min(768))
+    (tw.min(1024), th.min(1024))
 }
 
 /// Converts a `PixelMap` into a `[1, 3, H, W]` float tensor normalized to `[-1.0, 1.0]`.
@@ -91,17 +93,30 @@ pub fn pixel_map_to_nchw(
     let mut g_ch = Vec::with_capacity(hw);
     let mut b_ch = Vec::with_capacity(hw);
 
+    // Bilinear resampling: nearest-neighbour upscaling would hand blocky pixels to the model.
+    let channel = |px: u32, shift: u32| ((px >> shift) & 0xFF) as f32;
+    let sample = |x: usize, y: usize| map.argb[y * map.width + x];
+    let scale_x = map.width as f32 / target_w as f32;
+    let scale_y = map.height as f32 / target_h as f32;
     for ty in 0..target_h {
-        let sy = (ty * map.height / target_h).min(map.height - 1);
+        let fy = ((ty as f32 + 0.5) * scale_y - 0.5).clamp(0.0, (map.height - 1) as f32);
+        let y0 = fy.floor() as usize;
+        let y1 = (y0 + 1).min(map.height - 1);
+        let wy = fy - y0 as f32;
         for tx in 0..target_w {
-            let sx = (tx * map.width / target_w).min(map.width - 1);
-            let px = map.argb[sy * map.width + sx];
-            let r = ((px >> 16) & 0xFF) as f32 / 127.5 - 1.0;
-            let g = ((px >> 8) & 0xFF) as f32 / 127.5 - 1.0;
-            let b = (px & 0xFF) as f32 / 127.5 - 1.0;
-            r_ch.push(r);
-            g_ch.push(g);
-            b_ch.push(b);
+            let fx = ((tx as f32 + 0.5) * scale_x - 0.5).clamp(0.0, (map.width - 1) as f32);
+            let x0 = fx.floor() as usize;
+            let x1 = (x0 + 1).min(map.width - 1);
+            let wx = fx - x0 as f32;
+            let (p00, p10, p01, p11) = (sample(x0, y0), sample(x1, y0), sample(x0, y1), sample(x1, y1));
+            let lerp = |shift: u32| {
+                let top = channel(p00, shift) * (1.0 - wx) + channel(p10, shift) * wx;
+                let bottom = channel(p01, shift) * (1.0 - wx) + channel(p11, shift) * wx;
+                (top * (1.0 - wy) + bottom * wy) / 127.5 - 1.0
+            };
+            r_ch.push(lerp(16));
+            g_ch.push(lerp(8));
+            b_ch.push(lerp(0));
         }
     }
 
@@ -341,7 +356,7 @@ pub fn run_flux_kontext_with_progress(
     };
 
     let (dev, dev_label) = select_device();
-    let (w, h) = target_dimensions(req.unpainted.width, req.unpainted.height);
+    let (w, h) = target_dimensions(req.unpainted.width, req.unpainted.height, req.max_edge);
 
     // Phase 1: Text encoding, dropping encoders immediately afterwards to spare unified RAM.
     report(5, format!("1/4 · Encodage texte CLIP & T5-XXL ({dev_label})…"));

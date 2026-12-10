@@ -8,7 +8,6 @@ use palettier_domain::drying::Workshop;
 use palettier_domain::error::{DomainError, DomainResult};
 use palettier_domain::i18n::Locale;
 use palettier_domain::paint::Ventilation;
-use palettier_domain::port::SettingsRepository;
 use std::path::Path;
 use std::str::FromStr;
 
@@ -118,7 +117,6 @@ mod tests {
     use crate::actions::catalog::{NewTube, add_custom_tube, calibrate_tube};
     use crate::actions::projects::{NewProject, create_project};
     use palettier_domain::paint::{DryingClass, Opacity, PaintSystem};
-    use palettier_domain::port::{PaintCatalogRepository, ProjectRepository};
 
     #[tokio::test]
     async fn remembers_theme_and_language() {

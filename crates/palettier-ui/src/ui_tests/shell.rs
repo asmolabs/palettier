@@ -3,7 +3,6 @@
 use super::harness::Ui;
 use crate::state::Section;
 use dioxus::prelude::*;
-use palettier_domain::port::SettingsRepository;
 
 #[tokio::test(flavor = "current_thread")]
 async fn sidebar_opens_every_screen() {

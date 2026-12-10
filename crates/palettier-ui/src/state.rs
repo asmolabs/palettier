@@ -26,6 +26,9 @@ use palettier_domain::workbench::WorkbenchService;
 use std::path::PathBuf;
 use std::str::FromStr;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static NEXT_SERVICES_ID: AtomicU64 = AtomicU64::new(1);
 
 /// Visual theme mode (Night studio, Day studio, or Neutral D65 color-grading grey).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -172,14 +175,15 @@ impl Section {
 /// Application services and repositories shared across views via Dioxus context.
 #[derive(Clone)]
 pub struct AppServices {
+    instance_id: u64,
     pub db_dir: PathBuf,
     pub _database: Database,
-    pub catalog: Arc<SeaOrmPaintCatalogRepository>,
-    pub palettes: Arc<SeaOrmPaletteRepository>,
-    pub projects: Arc<SeaOrmProjectRepository>,
-    pub recipes: Arc<SeaOrmRecipeRepository>,
-    pub mixes: Arc<SeaOrmPaletteMixRepository>,
-    pub settings: Arc<SeaOrmSettingsRepository>,
+    pub catalog: Arc<dyn PaintCatalogRepository>,
+    pub palettes: Arc<dyn PaletteRepository>,
+    pub projects: Arc<dyn ProjectRepository>,
+    pub recipes: Arc<dyn RecipeRepository>,
+    pub mixes: Arc<dyn PaletteMixRepository>,
+    pub settings: Arc<dyn SettingsRepository>,
     pub ai_store: Arc<AiSettingsStore>,
     pub chat_engines: Arc<ChatEngines>,
     pub plan_service: Arc<PaintingPlanService>,
@@ -197,14 +201,15 @@ pub struct AppServices {
 
 impl PartialEq for AppServices {
     fn eq(&self, other: &Self) -> bool {
-        self.db_dir == other.db_dir && Arc::ptr_eq(&self.catalog, &other.catalog)
+        self.instance_id == other.instance_id && self.db_dir == other.db_dir
     }
 }
 
 impl AppServices {
     pub async fn init(db_dir: PathBuf) -> DomainResult<Self> {
         let database = Database::open(&db_dir).await?;
-        let settings = Arc::new(SeaOrmSettingsRepository::with_keyring(&database));
+        let settings: Arc<dyn SettingsRepository> =
+            Arc::new(SeaOrmSettingsRepository::with_keyring(&database));
         Self::assemble(db_dir, database, settings).await
     }
 
@@ -213,24 +218,29 @@ impl AppServices {
     #[cfg(test)]
     pub async fn in_memory() -> DomainResult<Self> {
         let database = Database::in_memory().await?;
-        let settings = Arc::new(SeaOrmSettingsRepository::new(&database));
+        let settings: Arc<dyn SettingsRepository> =
+            Arc::new(SeaOrmSettingsRepository::new(&database));
         Self::assemble(PathBuf::from(":memory:"), database, settings).await
     }
 
     async fn assemble(
         db_dir: PathBuf,
         database: Database,
-        settings: Arc<SeaOrmSettingsRepository>,
+        settings: Arc<dyn SettingsRepository>,
     ) -> DomainResult<Self> {
-        let catalog = Arc::new(SeaOrmPaintCatalogRepository::new(&database));
-        let palettes = Arc::new(SeaOrmPaletteRepository::new(&database, catalog.clone()));
-        let projects = Arc::new(SeaOrmProjectRepository::new(
+        let catalog: Arc<dyn PaintCatalogRepository> =
+            Arc::new(SeaOrmPaintCatalogRepository::new(&database));
+        let palettes: Arc<dyn PaletteRepository> =
+            Arc::new(SeaOrmPaletteRepository::new(&database, catalog.clone()));
+        let projects: Arc<dyn ProjectRepository> = Arc::new(SeaOrmProjectRepository::new(
             &database,
             catalog.clone(),
             palettes.clone(),
         ));
-        let recipes = Arc::new(SeaOrmRecipeRepository::new(&database));
-        let mixes = Arc::new(SeaOrmPaletteMixRepository::new(&database));
+        let recipes: Arc<dyn RecipeRepository> =
+            Arc::new(SeaOrmRecipeRepository::new(&database));
+        let mixes: Arc<dyn PaletteMixRepository> =
+            Arc::new(SeaOrmPaletteMixRepository::new(&database));
 
         let seeder = CatalogSeeder::new(catalog.clone(), palettes.clone(), recipes.clone());
         let _ = seeder.seed().await?;
@@ -248,6 +258,7 @@ impl AppServices {
         let model_catalog = Arc::new(ModelCatalog::new());
 
         Ok(Self {
+            instance_id: NEXT_SERVICES_ID.fetch_add(1, Ordering::Relaxed),
             db_dir,
             _database: database,
             catalog,
@@ -534,7 +545,6 @@ impl AppState {
     }
 
     /// Shows an error-styled status toast and auto-dismisses it after 5 seconds unless replaced.
-    #[allow(dead_code)]
     pub fn notify_error(&mut self, msg: impl Into<String>) {
         self.push_toast(msg.into(), true);
     }

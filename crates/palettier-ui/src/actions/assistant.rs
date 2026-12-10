@@ -9,7 +9,6 @@ use palettier_domain::i18n::Locale;
 use palettier_domain::paint::Paint;
 use palettier_domain::palette::Palette;
 use palettier_domain::plan::{PaintingPlan, unique_name};
-use palettier_domain::port::ProjectRepository;
 use palettier_domain::project::{PhotoRole, Project, ProjectPhoto};
 
 /// The tubes in stock, or every tube when none is.
@@ -103,7 +102,6 @@ mod tests {
     use crate::actions::mixer::{palettes_of_system, paints_of_system};
     use palettier_domain::image::PixelMap;
     use palettier_domain::paint::PaintSystem;
-    use palettier_domain::port::{PaintCatalogRepository, PaletteRepository};
 
     /// A plan made without the AI engine, from sampled groups.
     fn plan(_svc: &AppServices, palette: Option<&Palette>) -> PaintingPlan {

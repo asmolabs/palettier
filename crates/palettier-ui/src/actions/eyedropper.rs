@@ -9,7 +9,6 @@ use palettier_domain::i18n::Locale;
 use palettier_domain::image::{PixelMap, StudyMode};
 use palettier_domain::palette::Palette;
 use palettier_domain::plan::{ColourGroup, unique_name};
-use palettier_domain::port::ProjectRepository;
 use palettier_domain::project::{DominantColour, Project};
 
 /// A reference photo ready to show and to sample.
@@ -148,7 +147,6 @@ pub async fn create_project_from_groups(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use palettier_domain::port::PaletteRepository;
 
     fn sampled_groups() -> Vec<ColourGroup> {
         let groups = add_group(&[], " Cape ", " Drap ").unwrap();

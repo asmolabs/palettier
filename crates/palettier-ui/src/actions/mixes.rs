@@ -6,7 +6,6 @@ use palettier_domain::drying::Workshop;
 use palettier_domain::error::DomainResult;
 use palettier_domain::paint::{DryingClass, PaintSystem};
 use palettier_domain::palette::PaletteMix;
-use palettier_domain::port::PaletteMixRepository;
 
 /// A mix about to be laid on the palette.
 #[derive(Debug, Clone)]

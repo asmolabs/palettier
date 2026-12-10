@@ -7,7 +7,6 @@ use palettier_domain::color::{Rgb, delta_e_2000};
 use palettier_domain::error::DomainResult;
 use palettier_domain::i18n::Locale;
 use palettier_domain::paint::{DryingClass, Opacity, Paint, PaintSystem};
-use palettier_domain::port::PaintCatalogRepository;
 use std::collections::BTreeSet;
 
 /// The brand filter value that keeps every brand.

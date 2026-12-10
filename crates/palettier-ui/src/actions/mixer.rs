@@ -198,7 +198,6 @@ pub async fn place_bench_mix(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use palettier_domain::port::{PaintCatalogRepository, PaletteRepository};
 
     async fn catalog(svc: &AppServices) -> (Vec<Paint>, Vec<Palette>) {
         (

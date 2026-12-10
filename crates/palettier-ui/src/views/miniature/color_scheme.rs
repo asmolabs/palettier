@@ -9,7 +9,7 @@ use crate::theme::{ColorSwatch, DeltaEBadge};
 use base64::Engine as _;
 use chrono::Utc;
 use dioxus::prelude::*;
-use palettier_ai::{ImageGenBackend, SampledZone};
+use palettier_ai::{ImageGenBackend, ImageGenRequest, SampledZone};
 use palettier_domain::color::Rgb;
 use palettier_domain::colorizer::{
     BrushMode, ColorizerCanvas, SchemePreset, SchemeZone, demo_unpainted_miniature,
@@ -20,7 +20,6 @@ use palettier_domain::image::PixelMap;
 use palettier_domain::paint::Paint;
 use palettier_domain::palette::Palette;
 use palettier_domain::plan::{ColourGroup, plan_from_sampled, unique_name};
-use palettier_domain::port::ProjectRepository;
 use palettier_domain::project::{PhotoRole, ProjectPhoto};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -143,6 +142,92 @@ fn resolve_all_zones(mut s: ColorSchemeState, candidates: &[Paint]) {
     }
     s.zones.set(updated);
     rerender_preview(s);
+}
+
+fn ref_maps(s: ColorSchemeState) -> Vec<PixelMap> {
+    s.ref_photos.read().iter().map(|(_, _, pm)| pm.clone()).collect()
+}
+
+/// Inputs of one painted-preview render.
+struct RenderJob {
+    svc: AppServices,
+    unpainted: PixelMap,
+    refs: Vec<PixelMap>,
+    prompt: String,
+    /// Zones whose colors drive the prompt (empty: colors are extracted from the render).
+    scheme: Vec<SchemeZone>,
+    candidates: Vec<Paint>,
+    constrain: bool,
+    /// Replace the notes card with the renderer's notes (keeps the analysis notes otherwise).
+    overwrite_notes: bool,
+}
+
+/// Runs the configured image generator with live progress, then shows the painted preview.
+/// Always clears `img_gen_running` when done.
+async fn render_painted_preview(mut state: AppState, mut s: ColorSchemeState, job: RenderJob) {
+    let loc = *state.locale.read();
+    let init_msg = loc
+        .tr(
+            "Préparation du pipeline de rendu IA…",
+            "Preparing AI rendering pipeline…",
+        )
+        .to_string();
+    state.start_busy(
+        loc.tr("Génération de l'aperçu peint", "Generating Painted Preview"),
+        init_msg.clone(),
+        None,
+    );
+    let (tx, mut rx) = tokio::sync::watch::channel((None::<u8>, init_msg));
+    let ref_slices: Vec<&PixelMap> = job.refs.iter().collect();
+    let fut = job.svc.image_gen_service.generate_with_progress(
+        ImageGenRequest {
+            unpainted: &job.unpainted,
+            references: &ref_slices,
+            prompt_text: &job.prompt,
+            scheme: &job.scheme,
+            palette: &job.candidates,
+            constrain_palette: job.constrain,
+            locale: loc,
+        },
+        Some(tx),
+    );
+    tokio::pin!(fut);
+    let res = loop {
+        tokio::select! {
+            r = &mut fut => break r,
+            changed = rx.changed() => {
+                if changed.is_ok() {
+                    let (pct, msg) = rx.borrow().clone();
+                    state.update_busy(msg, pct);
+                }
+            }
+        }
+    };
+    s.img_gen_running.set(false);
+    state.stop_busy();
+    match res {
+        Ok(generated) => {
+            if job.scheme.is_empty() {
+                if let Some(first) = generated.zones.first() {
+                    s.active_zone_id.set(first.id);
+                }
+                s.zones.set(generated.zones.clone());
+            }
+            if job.overwrite_notes || s.ai_notes.read().is_none() {
+                s.ai_notes.set(Some((
+                    loc.tr("Rendu photoréaliste", "Photorealistic Render").to_string(),
+                    generated.notes.clone(),
+                )));
+            }
+            s.preview_uri.set(encode_map_uri(&generated.pixel_map));
+            s.rendered_preview.set(Some(generated.pixel_map));
+            state.notify(loc.tr(
+                "Aperçu peint généré avec les couleurs du schéma.",
+                "Painted preview generated with the scheme colors.",
+            ));
+        }
+        Err(e) => state.notify_error(e.message(loc)),
+    }
 }
 
 #[component]
@@ -311,75 +396,119 @@ pub(super) fn ColorSchemeStudio(candidates: Vec<Paint>, palette_name: String) ->
             return;
         };
         s.img_gen_running.set(true);
-        let svc = svc_for_img.clone();
-        let cands = cands_for_img.clone();
-        let refs: Vec<PixelMap> = s
-            .ref_photos
-            .read()
-            .iter()
-            .map(|(_, _, pm)| pm.clone())
-            .collect();
+        let job = RenderJob {
+            svc: svc_for_img.clone(),
+            unpainted,
+            refs: ref_maps(s),
+            prompt: s.prompt_text.read().clone(),
+            scheme: s.zones.read().clone(),
+            candidates: cands_for_img.clone(),
+            constrain: *s.constrain_palette.read(),
+            overwrite_notes: true,
+        };
+        spawn(render_painted_preview(state, s, job));
+    };
+
+    // One-click flow: analyse references + prompt into named color zones (local AI, falling back
+    // to the built-in analysis), apply them, then render a painted preview with those colors.
+    let cands_for_full = candidates.clone();
+    let svc_for_full = services.clone();
+    let run_full_proposal = move |_| {
+        if *s.img_gen_running.read() || *s.ai_running.read() {
+            return;
+        }
+        let Some(unpainted) = s.canvas.read().as_ref().map(|c| c.original_pixel_map()) else {
+            state.notify_error(locale.tr(
+                "Chargez d'abord une photo de figurine non peinte.",
+                "Load an unpainted miniature photo first.",
+            ));
+            return;
+        };
+        let refs = ref_maps(s);
         let prompt = s.prompt_text.read().clone();
+        if refs.is_empty() && prompt.trim().is_empty() {
+            state.notify_error(locale.tr(
+                "Ajoutez au moins une image de référence ou une description du schéma.",
+                "Add at least one reference image or a scheme description.",
+            ));
+            return;
+        }
+        s.img_gen_running.set(true);
+        let svc = svc_for_full.clone();
+        let cands = cands_for_full.clone();
         let constrain = *s.constrain_palette.read();
 
         spawn(async move {
             let loc = *state.locale.read();
-            let init_msg = loc
-                .tr(
-                    "Préparation du pipeline de rendu IA…",
-                    "Preparing AI rendering pipeline…",
-                )
-                .to_string();
             state.start_busy(
-                loc.tr("Génération de l'aperçu peint", "Generating Painted Preview"),
-                init_msg.clone(),
+                loc.tr("Proposition complète", "Full proposal"),
+                loc.tr(
+                    "1/2 · Analyse des références et extraction des couleurs…",
+                    "1/2 · Analysing references and extracting colors…",
+                ),
                 None,
             );
-            let (tx, mut rx) = tokio::sync::watch::channel((None::<u8>, init_msg));
             let ref_slices: Vec<&PixelMap> = refs.iter().collect();
-            let fut = svc.image_gen_service.generate_with_progress(
-                &unpainted,
-                &ref_slices,
-                &prompt,
-                &cands,
-                constrain,
-                loc,
-                Some(tx),
-            );
-            tokio::pin!(fut);
-            let res = loop {
-                tokio::select! {
-                    r = &mut fut => break r,
-                    changed = rx.changed() => {
-                        if changed.is_ok() {
-                            let (pct, msg) = rx.borrow().clone();
-                            state.update_busy(msg, pct);
+            let advised = svc
+                .scheme_advisor
+                .advise(Some(&unpainted), &ref_slices, &prompt, &cands, constrain, loc)
+                .await;
+            let zones = match advised {
+                Ok(proposed) => {
+                    s.ai_notes
+                        .set(Some((proposed.title.clone(), proposed.general_notes.clone())));
+                    if let Some(ref mut canvas) = *s.canvas.write() {
+                        if proposed.anchors.is_empty() {
+                            canvas.auto_segment(&proposed.zones);
+                        } else {
+                            canvas.apply_anchor_assignments(&proposed.anchors);
                         }
                     }
+                    proposed.zones
+                }
+                Err(e) => {
+                    state.notify(format!(
+                        "{} ({})",
+                        loc.tr(
+                            "IA locale indisponible, analyse intégrée utilisée",
+                            "Local AI unavailable, built-in analysis used",
+                        ),
+                        e.message(loc)
+                    ));
+                    let zones = propose_scheme(&refs, &prompt, &cands, constrain, loc);
+                    s.ai_notes.set(None);
+                    if let Some(ref mut canvas) = *s.canvas.write() {
+                        canvas.auto_segment(&zones);
+                    }
+                    zones
                 }
             };
-            s.img_gen_running.set(false);
             state.stop_busy();
-            match res {
-                Ok(generated) => {
-                    if let Some(first) = generated.zones.first() {
-                        s.active_zone_id.set(first.id);
-                    }
-                    s.zones.set(generated.zones.clone());
-                    s.ai_notes.set(Some((
-                        loc.tr("Rendu photoréaliste", "Photorealistic Render")
-                            .to_string(),
-                        generated.notes.clone(),
-                    )));
-                    s.preview_uri.set(encode_map_uri(&generated.pixel_map));
-                    s.rendered_preview.set(Some(generated.pixel_map));
-                    state.notify(loc.tr(
-                        "Rendu photoréaliste généré et palette extraite.",
-                        "Photorealistic preview generated and palette extracted.",
-                    ));
-                }
-                Err(e) => state.notify_error(e.message(loc)),
+            if zones.is_empty() {
+                s.img_gen_running.set(false);
+                state.notify_error(loc.tr(
+                    "Aucune couleur exploitable trouvée dans les références ou la description.",
+                    "No usable color found in the references or description.",
+                ));
+                return;
             }
+            if let Some(first) = zones.first() {
+                s.active_zone_id.set(first.id);
+            }
+            s.zones.set(zones.clone());
+            rerender_preview(s);
+
+            let job = RenderJob {
+                svc,
+                unpainted,
+                refs,
+                prompt,
+                scheme: zones,
+                candidates: cands,
+                constrain,
+                overwrite_notes: false,
+            };
+            render_painted_preview(state, s, job).await;
         });
     };
 
@@ -656,6 +785,20 @@ pub(super) fn ColorSchemeStudio(candidates: Vec<Paint>, palette_name: String) ->
                             }
                             div { class: "row u-gap-6 u-fwrap-wrap",
                                 button {
+                                    class: "btn-primary",
+                                    disabled: *s.img_gen_running.read() || *s.ai_running.read(),
+                                    title: locale.tr(
+                                        "Analyse les références et la description, retrouve les couleurs, puis génère l'aperçu peint avec ces couleurs",
+                                        "Analyses references and description, finds the colors, then renders the painted preview with them",
+                                    ),
+                                    onclick: run_full_proposal,
+                                    if *s.img_gen_running.read() {
+                                        {locale.tr("Proposition en cours…", "Building proposal…")}
+                                    } else {
+                                        {locale.tr("✨ Proposition complète", "✨ Full proposal")}
+                                    }
+                                }
+                                button {
                                     class: "btn",
                                     disabled: *s.ai_running.read(),
                                     onclick: run_ai_propose,
@@ -689,7 +832,7 @@ pub(super) fn ColorSchemeStudio(candidates: Vec<Paint>, palette_name: String) ->
                                     }
                                 }
                                 button {
-                                    class: "btn-primary",
+                                    class: "btn",
                                     onclick: run_propose,
                                     {locale.tr("🪄 Proposer & coloriser", "🪄 Propose & colorize")}
                                 }

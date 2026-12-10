@@ -55,8 +55,8 @@ pub use engine::{
     OllamaEngine, OpenAiEngine,
 };
 pub use image_gen::{
-    ComfyWorkflowProfile, GeneratedPreview, ImageGenBackend, ImageGenService, ImageGenSettings,
-    ImageGenSettingsStore, bind_comfy_workflow, parse_gemini_image_response,
+    ComfyWorkflowProfile, GeneratedPreview, ImageGenBackend, ImageGenRequest, ImageGenService,
+    ImageGenSettings, ImageGenSettingsStore, bind_comfy_workflow, parse_gemini_image_response,
 };
 pub use mix_advisor::{MIX_ADVICE_SCHEMA, MixAdvice, MixAdvisorService};
 pub use plan::{

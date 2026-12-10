@@ -5,7 +5,6 @@ use palettier_domain::drying::Workshop;
 use palettier_domain::error::DomainResult;
 use palettier_domain::i18n::Locale;
 use palettier_domain::paint::{DryingClass, PaintSystem, Technique};
-use palettier_domain::port::RecipeRepository;
 use palettier_domain::project::{FatOverLeanRisk, fat_over_lean};
 use palettier_domain::recipe::{Recipe, RecipeStep, Timeline};
 
