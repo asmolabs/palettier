@@ -6,7 +6,7 @@ use super::zones::ZoneCard;
 use crate::actions::projects;
 use crate::state::{AppServices, AppState};
 use crate::theme::{
-    ColorSwatch, DeltaEBadge, MixingGuideCard, PaintSwatch, export_and_open_guide_html,
+    ColorSwatch, DeltaEBadge, MixingGuideCard, PaintSwatch, print_guide,
 };
 use base64::Engine;
 use dioxus::prelude::*;
@@ -146,15 +146,8 @@ fn ProjectToolbar(proj: Project) -> Element {
                 else {
                     return;
                 };
-                match export_and_open_guide_html(&guide, photo_uri.as_deref(), loc) {
-                    Ok(path) => {
-                        let msg = match loc {
-                            Locale::Fr => format!("Guide de mélanges A4 ouvert : {}", path.display()),
-                            Locale::En => format!("A4 Mixing Guide opened: {}", path.display()),
-                        };
-                        state.notify(msg);
-                    }
-                    Err(e) => state.notify(e),
+                if let Err(e) = print_guide(&guide, photo_uri.as_deref(), loc).await {
+                    state.notify(e);
                 }
             });
         }

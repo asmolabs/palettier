@@ -52,9 +52,7 @@ pub fn AssistantView() -> Element {
     let all_paints = mixer::paints_of_system(&state.paints.read(), system);
     let ai = state.ai_settings.read().clone();
 
-    let description = use_signal(|| {
-        "Buste de grognard de la Garde Impériale au 1/10 : visage buriné, revers de manteau bleu impérial et épaulettes rouges.".to_string()
-    });
+    let description = use_signal(String::new);
     let palette_idx = use_signal(|| 0usize);
     let image_bytes = use_signal(|| None::<Vec<u8>>);
     let image_label = use_signal(String::new);
@@ -170,6 +168,10 @@ fn AssistantRequestCard(
                     }
                     textarea {
                         class: "u-w-100pct u-h-88",
+                        placeholder: locale.tr(
+                            "Ex. : buste de grognard au 1/10, visage buriné, manteau bleu impérial, lumière zénithale…",
+                            "E.g. 1/10 grenadier bust, weathered face, imperial blue coat, top-down light…",
+                        ),
                         value: "{description}",
                         oninput: move |ev| description.set(ev.value())
                     }

@@ -1,0 +1,19 @@
+[package]
+name = "palettier-pdf"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Native A4 PDF rendering of Palettier mixing guides"
+
+[lints]
+workspace = true
+
+[dependencies]
+palettier-domain.workspace = true
+krilla = "0.8"
+skrifa = "0.42"
+
+[dev-dependencies]
+palettier-data.workspace = true
+tokio.workspace = true

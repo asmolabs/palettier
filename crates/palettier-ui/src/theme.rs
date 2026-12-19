@@ -527,64 +527,91 @@ pub fn read_image_file_bounded(path: &std::path::Path) -> Result<Vec<u8>, String
     std::fs::read(path).map_err(|e| format!("Impossible de lire le fichier image : {e}"))
 }
 
-/// Exports a `MixingGuide` as a standalone A4 HTML sheet and opens it in the default browser.
-pub fn export_and_open_guide_html(
+/// Decodes the bytes of a `data:image/...;base64,...` URI.
+fn data_uri_bytes(uri: &str) -> Option<Vec<u8>> {
+    use base64::Engine as _;
+    let (_, payload) = uri.split_once(";base64,")?;
+    base64::engine::general_purpose::STANDARD.decode(payload.trim()).ok()
+}
+
+/// Renders the guide as an A4 PDF, asks where to save it and writes it. `Ok(None)` when cancelled.
+pub async fn save_guide_pdf(
     guide: &palettier_domain::guide::MixingGuide,
     photo_data_uri: Option<&str>,
     locale: palettier_domain::i18n::Locale,
-) -> Result<std::path::PathBuf, String> {
-    let html = guide.to_printable_html(photo_data_uri, locale);
-    let safe_name: String = guide
-        .subtitle
-        .chars()
-        .map(|c| {
-            if c.is_alphanumeric() {
-                c.to_ascii_lowercase()
-            } else {
-                '-'
-            }
-        })
-        .collect::<String>()
-        .split('-')
-        .filter(|s| !s.is_empty())
-        .take(6)
-        .collect::<Vec<_>>()
-        .join("-");
-    let filename = if safe_name.is_empty() {
-        "palettier-mixing-guide.html".to_string()
-    } else {
-        format!("palettier-guide-{safe_name}.html")
+) -> Result<Option<std::path::PathBuf>, String> {
+    let mut dialog = rfd::AsyncFileDialog::new()
+        .set_file_name(palettier_pdf::pdf_file_name(guide))
+        .add_filter("PDF", &["pdf"]);
+    if let Some(dir) = dirs::download_dir().or_else(dirs::document_dir) {
+        dialog = dialog.set_directory(dir);
+    }
+    let Some(handle) = dialog.save_file().await else {
+        return Ok(None);
     };
-    let out_dir = dirs::download_dir()
-        .or_else(dirs::document_dir)
-        .unwrap_or_else(std::env::temp_dir);
-    let out_path = out_dir.join(filename);
-    std::fs::write(&out_path, html).map_err(|e| format!("Failed to write file: {e}"))?;
-    open_path_in_default_app(&out_path);
-    Ok(out_path)
+    let path = handle.path().to_path_buf();
+    let guide = guide.clone();
+    let photo = photo_data_uri.and_then(data_uri_bytes);
+    let pdf = tokio::task::spawn_blocking(move || {
+        palettier_pdf::guide_to_pdf(&guide, photo.as_deref(), locale)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    std::fs::write(&path, pdf).map_err(|e| {
+        locale
+            .tr("Écriture du PDF impossible : ", "Failed to write the PDF: ")
+            .to_string()
+            + &e.to_string()
+    })?;
+    Ok(Some(path))
 }
 
-fn open_path_in_default_app(path: &std::path::Path) {
-    if cfg!(test) {
-        return;
+/// Splits the standalone sheet into its stylesheet and its body markup (scripts removed).
+fn sheet_parts(html: &str) -> (String, String) {
+    let between = |open: &str, close: &str| {
+        html.find(open)
+            .map(|i| i + open.len())
+            .and_then(|from| html[from..].find(close).map(|len| html[from..from + len].to_string()))
+            .unwrap_or_default()
+    };
+    let css = between("<style>", "</style>");
+    let mut body = between("<body>", "</body>");
+    while let Some(start) = body.find("<script") {
+        let end = body[start..].find("</script>").map_or(body.len(), |e| start + e + 9);
+        body.replace_range(start..end, "");
     }
-    #[cfg(target_os = "macos")]
-    let res = std::process::Command::new("open").arg(path).spawn();
-    #[cfg(target_os = "linux")]
-    let res = std::process::Command::new("xdg-open").arg(path).spawn();
-    #[cfg(target_os = "windows")]
-    let res = std::process::Command::new("cmd")
-        .args(["/C", "start", ""])
-        .arg(path)
-        .spawn();
-    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
-    let res: std::io::Result<std::process::Child> = Err(std::io::Error::new(
-        std::io::ErrorKind::Unsupported,
-        "unsupported platform",
-    ));
-    if let Err(e) = res {
-        tracing::warn!("Failed to open exported file {:?}: {e}", path);
-    }
+    (css, body)
+}
+
+/// Prints the A4 sheet from the app window: the sheet is placed in a print-only layer, then the
+/// native print dialog opens (it also offers "Save as PDF").
+pub async fn print_guide(
+    guide: &palettier_domain::guide::MixingGuide,
+    photo_data_uri: Option<&str>,
+    locale: palettier_domain::i18n::Locale,
+) -> Result<(), String> {
+    let (css, body) = sheet_parts(&guide.to_printable_html(photo_data_uri, locale));
+    let js = r#"
+        const sheet = await dioxus.recv();
+        let root = document.getElementById('palettier-print-root');
+        if (!root) {
+            root = document.createElement('div');
+            root.id = 'palettier-print-root';
+            document.body.appendChild(root);
+        }
+        root.innerHTML =
+            '<style>@media screen { #palettier-print-root { display: none !important; } }' +
+            '@media print { body > *:not(#palettier-print-root) { display: none !important; }' +
+            ' html, body { height: auto !important; overflow: visible !important; background: #fff !important; }' +
+            sheet.css + '}</style>' + sheet.body;
+        return true;
+    "#;
+    let eval = document::eval(js);
+    eval.send(std::collections::HashMap::from([("css", css), ("body", body)]))
+        .map_err(|e| format!("{e:?}"))?;
+    eval.join::<bool>().await.map_err(|e| format!("{e:?}"))?;
+    dioxus::desktop::window().print();
+    Ok(())
 }
 
 /// Component rendering the full workbench "Mixing Guide" (inspired by the Norma Blue sheets in `references/`)
@@ -598,14 +625,11 @@ pub fn MixingGuideCard(
     let state = use_context::<AppState>();
     let locale = *state.locale.read();
 
-    let guide_for_export = guide.clone();
-    let photo_for_export = photo_data_uri.clone();
 
     let header_label = locale.tr(
         "Fiche d'établi · Format Guide de mélanges",
         "Workbench Sheet · Mixing Guide Format",
     );
-    let print_btn_label = locale.tr("Imprimer / Exporter en PDF A4", "Print / Export A4 PDF");
     let palette_heading = locale.tr("Ta palette", "Your Palette");
     let mother_heading = locale.tr(
         "Mélanges intermédiaires à préparer en début de séance",
@@ -624,23 +648,7 @@ pub fn MixingGuideCard(
                 span { class: "u-fs-11p5 u-fw-700 u-c-h7c2d12 u-tt-uppercase u-ls-0p6",
                     "{header_label}"
                 }
-                button {
-                    class: "btn-primary",
-                    class: "u-bg-h7c2d12 u-c-hffffff u-bc-h7c2d12",
-                    onclick: move |_| {
-                        match export_and_open_guide_html(&guide_for_export, photo_for_export.as_deref(), locale) {
-                            Ok(path) => {
-                                let msg = match locale {
-                                    Locale::Fr => format!("Fiche A4 ouverte et enregistrée : {}", path.display()),
-                                    Locale::En => format!("A4 sheet opened and saved: {}", path.display()),
-                                };
-                                on_notify.call(msg);
-                            }
-                            Err(e) => on_notify.call(e),
-                        }
-                    },
-                    "{print_btn_label}"
-                }
+                GuideActions { guide: guide.clone(), photo_data_uri: photo_data_uri.clone(), on_notify }
             }
 
             div { class: "u-d-flex u-gap-22 u-ai-flex-start u-fwrap-wrap",
@@ -765,6 +773,63 @@ pub fn MixingGuideCard(
                     }
                 }
             }
+
+            div { class: "u-mt-14 u-d-flex u-jc-flex-end",
+                GuideActions { guide: guide.clone(), photo_data_uri: photo_data_uri.clone(), on_notify }
+            }
+        }
+    }
+}
+
+/// "Print" (native dialog) and "Download PDF" (native A4 PDF, save dialog) buttons for a guide.
+#[component]
+pub fn GuideActions(
+    guide: palettier_domain::guide::MixingGuide,
+    photo_data_uri: Option<String>,
+    on_notify: EventHandler<String>,
+) -> Element {
+    let state = use_context::<AppState>();
+    let locale = *state.locale.read();
+    let guide_for_save = guide.clone();
+    let photo_for_save = photo_data_uri.clone();
+    rsx! {
+        div { class: "row u-gap-8",
+            button {
+                class: "btn-primary",
+                class: "u-bg-h7c2d12 u-c-hffffff u-bc-h7c2d12",
+                title: locale.tr(
+                    "Ouvre l'impression ; « PDF » en bas à gauche pour enregistrer en PDF",
+                    "Opens printing; use \"PDF\" at the bottom left to save as PDF",
+                ),
+                onclick: move |_| {
+                    let guide = guide.clone();
+                    let photo = photo_data_uri.clone();
+                    spawn(async move {
+                        if let Err(e) = print_guide(&guide, photo.as_deref(), locale).await {
+                            on_notify.call(e);
+                        }
+                    });
+                },
+                {locale.tr("🖨 Imprimer", "🖨 Print")}
+            }
+            button {
+                class: "btn",
+                onclick: move |_| {
+                    let guide = guide_for_save.clone();
+                    let photo = photo_for_save.clone();
+                    spawn(async move {
+                        match save_guide_pdf(&guide, photo.as_deref(), locale).await {
+                            Ok(Some(path)) => on_notify.call(match locale {
+                                Locale::Fr => format!("PDF enregistré : {}", path.display()),
+                                Locale::En => format!("PDF saved: {}", path.display()),
+                            }),
+                            Ok(None) => {}
+                            Err(e) => on_notify.call(e),
+                        }
+                    });
+                },
+                {locale.tr("⬇ Télécharger le PDF", "⬇ Download PDF")}
+            }
         }
     }
 }
@@ -772,6 +837,21 @@ pub fn MixingGuideCard(
 #[cfg(test)]
 mod tests {
     use super::read_image_file_bounded;
+
+    #[test]
+    fn a_photo_data_uri_is_decoded_for_the_pdf() {
+        assert_eq!(super::data_uri_bytes("data:image/png;base64,iVBORw==").unwrap(), b"\x89PNG");
+        assert!(super::data_uri_bytes("https://example.com/a.png").is_none());
+    }
+
+    #[test]
+    fn the_print_layer_keeps_the_sheet_style_and_body_but_no_script() {
+        let html = "<html><head><style>h1{color:red}</style></head><body><h1>Fiche</h1>\
+                    <script>window.print()</script><p>fin</p></body></html>";
+        let (css, body) = super::sheet_parts(html);
+        assert_eq!(css, "h1{color:red}");
+        assert_eq!(body, "<h1>Fiche</h1><p>fin</p>");
+    }
 
     #[test]
     fn read_image_file_bounded_accepts_small_and_rejects_oversized_files() {

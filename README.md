@@ -46,6 +46,7 @@ All crates enforce `#![forbid(unsafe_code)]`:
 ├── crates/
 │   ├── palettier-domain/   # Core domain entities, Kubelka-Munk physics, drying models, fat-over-lean rules, typed errors
 │   ├── palettier-i18n/     # French/English wording of domain errors (`ErrorText::message(locale)`)
+│   ├── palettier-pdf/      # Native A4 PDF of mixing guides (krilla, embedded DejaVu Sans)
 │   ├── palettier-image/    # Pixel decoding, linear light downsampling, k-means color extraction, grisaille/notan
 │   ├── palettier-data/     # SeaORM & SQLite persistence, catalog seeder, ZIP backup import/export
 │   ├── palettier-ai/       # Multimodal vision (agy/Gemini/OpenAI/Ollama), plan generation, tube recognition, image generation
