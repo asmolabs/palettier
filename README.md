@@ -48,7 +48,7 @@ All crates enforce `#![forbid(unsafe_code)]`:
 │   ├── palettier-i18n/     # French/English wording of domain errors (`ErrorText::message(locale)`)
 │   ├── palettier-image/    # Pixel decoding, linear light downsampling, k-means color extraction, grisaille/notan
 │   ├── palettier-data/     # SeaORM & SQLite persistence, catalog seeder, ZIP backup import/export
-│   ├── palettier-ai/       # Multimodal vision (Gemini/OpenAI/Ollama), plan generation, tube recognition, image generation
+│   ├── palettier-ai/       # Multimodal vision (agy/Gemini/OpenAI/Ollama), plan generation, tube recognition, image generation
 │   ├── palettier-diffusion/ # Local FLUX.1-Kontext image generation (candle, Metal on macOS)
 │   ├── palettier-ui/       # Native desktop application built with Dioxus 0.7 Desktop
 │   └── palettier-cli/      # Command-line interface for batch tasks, catalog queries, and CLI workflows

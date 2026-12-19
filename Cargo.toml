@@ -75,7 +75,7 @@ jsonschema = "0.61"
 base64 = "0.23"
 
 # Async Runtime & Logging
-tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "time", "sync", "fs"] }
+tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "time", "sync", "fs", "process"] }
 tokio-stream = { version = "0.1", features = ["sync"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

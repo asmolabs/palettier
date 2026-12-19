@@ -454,6 +454,11 @@ impl ChatEngines {
                     .complete(system, user, images, schema)
                     .await
             }
+            AiProvider::Agy => {
+                crate::agy::AgyEngine::new(active.clone())
+                    .complete(system, user, images, schema)
+                    .await
+            }
         }
     }
 }
@@ -503,6 +508,7 @@ impl ModelCatalog {
             AiProvider::Ollama => self.fetch_ollama(settings).await,
             AiProvider::OpenAi => self.fetch_open_ai(settings).await,
             AiProvider::Gemini => self.fetch_gemini(settings).await,
+            AiProvider::Agy => crate::agy::list_models(settings).await,
         }
     }
 

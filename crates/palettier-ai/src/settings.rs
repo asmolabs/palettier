@@ -13,16 +13,19 @@ pub enum AiProvider {
     Ollama,
     OpenAi,
     Gemini,
+    /// Google Antigravity CLI (`agy`), driven in print mode with the user's own account.
+    Agy,
 }
 
 impl AiProvider {
-    pub const ALL: [Self; 3] = [Self::Ollama, Self::OpenAi, Self::Gemini];
+    pub const ALL: [Self; 4] = [Self::Agy, Self::Ollama, Self::OpenAi, Self::Gemini];
 
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::Ollama => "OLLAMA",
             Self::OpenAi => "OPEN_AI",
             Self::Gemini => "GEMINI",
+            Self::Agy => "AGY",
         }
     }
 
@@ -31,6 +34,7 @@ impl AiProvider {
             Self::Ollama => "Ollama (local)",
             Self::OpenAi => "OpenAI",
             Self::Gemini => "Google Gemini",
+            Self::Agy => "Antigravity CLI (agy)",
         }
     }
 
@@ -39,6 +43,7 @@ impl AiProvider {
             Self::Ollama => "http://localhost:11434",
             Self::OpenAi => "https://api.openai.com",
             Self::Gemini => "https://generativelanguage.googleapis.com",
+            Self::Agy => "agy",
         }
     }
 
@@ -47,12 +52,13 @@ impl AiProvider {
             Self::Ollama => "gemma4:e4b",
             Self::OpenAi => "gpt-5.4-mini",
             Self::Gemini => "gemini-2.5-flash",
+            Self::Agy => "gemini-4-carbon-low",
         }
     }
 
     pub fn needs_api_key(&self) -> bool {
         match self {
-            Self::Ollama => false,
+            Self::Ollama | Self::Agy => false,
             Self::OpenAi | Self::Gemini => true,
         }
     }
@@ -72,6 +78,7 @@ impl FromStr for AiProvider {
             "OLLAMA" => Ok(Self::Ollama),
             "OPEN_AI" | "OPENAI" => Ok(Self::OpenAi),
             "GEMINI" => Ok(Self::Gemini),
+            "AGY" | "ANTIGRAVITY" => Ok(Self::Agy),
             other => Err(DomainError::InvalidArgument(format!(
                 "Fournisseur IA inconnu: {other}"
             ))),
@@ -150,9 +157,32 @@ impl AiSettings {
     }
 
     /// Validates the base URL (http/https only, no embedded credentials, HTTPS enforced for remote API-keyed providers).
+    ///
+    /// For [`AiProvider::Agy`] the field holds the `agy` command (a bare name or a path) instead.
     pub fn validated_base_url(&self) -> DomainResult<String> {
+        if self.provider == AiProvider::Agy {
+            return validate_command(&self.base_url);
+        }
         validate_service_url(&self.base_url, self.provider.needs_api_key())
     }
+}
+
+/// Validates the command used to launch a CLI provider: a bare program name or a path, no
+/// arguments, no shell syntax (it is executed directly, never through a shell).
+pub fn validate_command(raw: &str) -> DomainResult<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(DomainError::InvalidArgument("Commande agy manquante.".to_string()));
+    }
+    if trimmed
+        .chars()
+        .any(|c| c.is_control() || matches!(c, ';' | '|' | '&' | '$' | '`' | '<' | '>' | '"' | '\''))
+    {
+        return Err(DomainError::InvalidArgument(format!(
+            "Commande agy invalide (nom de programme ou chemin attendu) : {trimmed}"
+        )));
+    }
+    Ok(trimmed.to_string())
 }
 
 /// Validates a service URL (`http`/`https`, no embedded credentials, optional HTTPS enforcement on non-loopback hosts).

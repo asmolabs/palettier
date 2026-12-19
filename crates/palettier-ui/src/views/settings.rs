@@ -222,7 +222,13 @@ fn AiEngineCard() -> Element {
             }
 
             div { class: "u-mb-12",
-                label { class: "field-label", {locale.tr("URL du serveur (http / https)", "Server URL (http / https)")} }
+                label { class: "field-label",
+                    if *provider.read() == AiProvider::Agy {
+                        {locale.tr("Commande agy (nom ou chemin ; connexion : votre compte Antigravity)", "agy command (name or path; signs in with your Antigravity account)")}
+                    } else {
+                        {locale.tr("URL du serveur (http / https)", "Server URL (http / https)")}
+                    }
+                }
                 input {
                     r#type: "text",
                     class: "u-w-100pct",
@@ -294,7 +300,7 @@ fn AiEngineCard() -> Element {
                             api_key.read().trim().to_string(),
                         );
                         if let Err(e) = next.validated_base_url() {
-                            state.notify(format!("Invalid URL: {e}"));
+                            state.notify(e.message(locale));
                             return;
                         }
                         let services = services.clone();

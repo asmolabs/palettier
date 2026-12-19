@@ -23,7 +23,9 @@
 //! assert_eq!(strict["additionalProperties"], false);
 //! ```
 
-/// LLM engine interfaces and provider implementations (Gemini, OpenAI, Ollama).
+/// Antigravity CLI (`agy`) chat engine.
+pub mod agy;
+/// LLM engine interfaces and provider implementations (Gemini, OpenAI, Ollama, agy).
 pub mod engine;
 
 /// Hybrid miniature image-to-image preview generation (ComfyUI local/Docker & Gemini Image).
