@@ -52,9 +52,9 @@ pub fn DryingView() -> Element {
         div {
             SectionHeader {
                 title: if is_oil {
-                    locale.tr("Calculateur de séchage à l'huile", "Oil Drying Calculator").to_string()
+                    locale.tr("Séchage de l'huile", "Oil drying").to_string()
                 } else {
-                    locale.tr("Calculateur de séchage acrylique", "Acrylic Drying Calculator").to_string()
+                    locale.tr("Séchage de l'acrylique", "Acrylic drying").to_string()
                 },
                 subtitle: if is_oil {
                     locale.tr(

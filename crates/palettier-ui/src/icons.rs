@@ -201,9 +201,14 @@ pub fn SectionIcon(section: Section, class: Option<String>) -> Element {
                 path { d: "M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0Z" }
             }
         },
-        Section::Miniature => rsx! {
+        Section::Effects => rsx! {
             Svg16 { class,
                 path { d: "M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2" }
+            }
+        },
+        Section::Guides => rsx! {
+            Svg16 { class,
+                path { d: "M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z" }
             }
         },
         Section::Catalog => rsx! {

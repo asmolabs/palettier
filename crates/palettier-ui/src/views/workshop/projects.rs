@@ -5,7 +5,6 @@ use crate::actions::projects::{self, LayerEdit, NewProject, ProjectChange};
 use crate::state::{AppServices, AppState};
 use crate::theme::SectionHeader;
 use dioxus::prelude::*;
-use palettier_domain::i18n::Locale;
 use palettier_domain::paint::{PaintSystem, Technique};
 use palettier_domain::palette::Palette;
 use palettier_domain::project::{ObservedColour, PhotoRole, Project};
@@ -27,6 +26,8 @@ pub struct ProjectUi {
     pub photo_role_to_add: Signal<PhotoRole>,
     pub new_zone_name: Signal<String>,
     pub new_zone_mat: Signal<String>,
+    /// The new-piece form is open.
+    pub show_new: Signal<bool>,
 }
 
 impl ProjectUi {
@@ -79,6 +80,7 @@ pub fn ProjectsView() -> Element {
         photo_role_to_add: Signal::new(PhotoRole::Progress),
         new_zone_name: Signal::new(String::new()),
         new_zone_mat: Signal::new(String::new()),
+        show_new: Signal::new(projects.is_empty()),
     });
 
     // Load the selected project along with its photos
@@ -121,18 +123,33 @@ pub fn ProjectsView() -> Element {
     rsx! {
         div {
             SectionHeader {
-                title: locale.tr("Projets & Pièces", "Projects & Pieces").to_string(),
+                title: locale.tr("Projets", "Projects").to_string(),
                 subtitle: locale.tr(
-                    "Échelles de valeurs par zone, recettes Kubelka-Munk en direct, suivi de pose, journal photo et contrôle d'avancement.",
-                    "Per-zone value ladders, live Kubelka-Munk recipes, coat tracking, photo journal, and progress check."
+                    "Vos pièces zone par zone : les mélanges de chaque couche, ce qui est posé, les photos et le guide à imprimer.",
+                    "Your pieces zone by zone: the mixes of each coat, what is applied, the photos and the printable guide."
                 ).to_string(),
-                actions: None
+                actions: rsx! {
+                    button {
+                        class: if (ui.show_new)() { "btn" } else { "btn-primary" },
+                        onclick: move |_| {
+                            let open = (ui.show_new)();
+                            ui.show_new.set(!open);
+                        },
+                        if (ui.show_new)() {
+                            {locale.tr("Fermer", "Close")}
+                        } else {
+                            {locale.tr("+ Nouveau projet", "+ New project")}
+                        }
+                    }
+                }
             }
 
             div { class: "grid-3",
                 // Column 1: Project list + creation
                 div {
-                    NewProjectCard {}
+                    if (ui.show_new)() {
+                        NewProjectCard {}
+                    }
                     ProjectList {}
                 }
 
@@ -142,7 +159,7 @@ pub fn ProjectsView() -> Element {
                         ProjectDetail { proj }
                     } else {
                         div { class: "card",
-                            p { class: "muted", {locale.tr("Sélectionnez ou créez un projet dans la colonne de gauche.", "Select or create a project in the left column.")} }
+                            p { class: "muted", {locale.tr("Choisissez une pièce dans la liste, ou créez-en une avec « + Nouveau projet ».", "Pick a piece in the list, or create one with “+ New project”.")} }
                         }
                     }
                 }
@@ -191,6 +208,7 @@ fn NewProjectCard() -> Element {
                 if let Ok(Some(change)) = projects::create_project(&svc, draft, loc).await {
                     ui.selected_id.set(change.project.as_ref().and_then(|p| p.id));
                     ui.show(state, change);
+                    ui.show_new.set(false);
                     new_proj_name.set(String::new());
                     new_proj_subject.set(String::new());
                 }
@@ -200,7 +218,7 @@ fn NewProjectCard() -> Element {
 
     rsx! {
         div { class: "card",
-            h3 { class: "card-title", {locale.tr("Nouveau projet", "New Project")} }
+            h3 { class: "card-title", {locale.tr("Nouveau projet", "New project")} }
             div { class: "u-mb-8",
                 label { class: "field-label", {locale.tr("Nom de la pièce", "Piece Name")} }
                 input {
@@ -212,7 +230,7 @@ fn NewProjectCard() -> Element {
                 }
             }
             div { class: "u-mb-8",
-                label { class: "field-label", {locale.tr("Sujet / Échelle", "Subject / Scale")} }
+                label { class: "field-label", {locale.tr("Sujet et échelle", "Subject and scale")} }
                 input {
                     r#type: "text",
                     class: "u-w-100pct",
@@ -240,7 +258,7 @@ fn NewProjectCard() -> Element {
                 }
             }
             div { class: "u-mb-10",
-                label { class: "field-label", {locale.tr("Palette associée", "Linked Palette")} }
+                label { class: "field-label", {locale.tr("Palette", "Palette")} }
                 select {
                     class: "u-w-100pct",
                     value: "{effective_pal_idx}",
@@ -277,7 +295,7 @@ fn ProjectList() -> Element {
 
     rsx! {
         div { class: "card",
-            h3 { class: "card-title", {locale.tr("Mes pièces", "My Pieces")}, " ({projects.len()})" }
+            h3 { class: "card-title", {locale.tr("Mes pièces", "My pieces")}, " ({projects.len()})" }
             for p in projects {
                 ProjectListItem { p }
             }
@@ -287,33 +305,10 @@ fn ProjectList() -> Element {
 
 #[component]
 fn ProjectListItem(p: Project) -> Element {
-    let mut state = use_context::<AppState>();
-    let services = use_context::<AppServices>();
+    let state = use_context::<AppState>();
     let mut ui = use_context::<ProjectUi>();
     let locale = *state.locale.read();
     let pid = p.id;
-
-    let delete = {
-        let pname = p.name.clone();
-        move |ev: Event<MouseData>| {
-            ev.stop_propagation();
-            let svc = services.clone();
-            let pname = pname.clone();
-            spawn(async move {
-                if let Some(id) = pid
-                    && let Ok(all) = projects::delete_project(&svc, id).await
-                {
-                    ui.selected_id.set(all.first().and_then(|pr| pr.id));
-                    state.projects.set(all);
-                    let msg = match *state.locale.peek() {
-                        Locale::Fr => format!("Projet « {pname} » supprimé."),
-                        Locale::En => format!("Project “{pname}” deleted."),
-                    };
-                    state.notify(msg);
-                }
-            });
-        }
-    };
 
     rsx! {
         div {
@@ -332,15 +327,9 @@ fn ProjectListItem(p: Project) -> Element {
                     }
                 }
                 div { class: "row u-gap-6 u-ai-center",
+                    span { class: if p.system == PaintSystem::Acrylic { "pill pill-acrylic" } else { "pill pill-oil" }, "{p.system.label(locale)}" }
                     span { class: "pill",
                         if p.zones.len() == 1 { "1 zone" } else { "{p.zones.len()} zones" }
-                    }
-                    button {
-                        class: "btn-danger",
-                        class: "u-p-3-7 u-fs-11",
-                        title: locale.tr("Supprimer définitivement ce projet", "Delete this project permanently"),
-                        onclick: delete,
-                        "🗑️"
                     }
                 }
             }

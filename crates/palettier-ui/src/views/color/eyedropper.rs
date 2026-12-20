@@ -84,7 +84,7 @@ pub fn EyedropperView() -> Element {
     rsx! {
         div {
             SectionHeader {
-                title: locale.tr("Pipette & Relevés sur référence", "Eyedropper & Reference Sampling").to_string(),
+                title: locale.tr("Pipette", "Eyedropper").to_string(),
                 subtitle: locale.tr(
                     "Cliquez directement sur la photo pour relever une teinte (moyennée en lumière linéaire), neutralisez l'éclairage et bâtissez un projet par groupes de mesures ou via l'IA.",
                     "Click directly on the photo to sample a color (averaged in linear light), neutralize studio lighting, and build a project from sampled groups or via AI."

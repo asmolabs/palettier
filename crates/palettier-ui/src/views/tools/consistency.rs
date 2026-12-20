@@ -35,7 +35,7 @@ pub(super) fn OilConsistency() -> Element {
     rsx! {
         div { class: "grid-2 u-gtc-1fr-1fr u-gap-16",
             div { class: "card",
-                h3 { class: "card-title", {locale.tr("💧 Calculateur de Consistance & Gouttes de Dilution", "💧 Oil Consistency & Dropper Dosage Calculator")} }
+                h3 { class: "card-title", {locale.tr("Gouttes de médium", "Medium drops")} }
                 p { class: "muted u-fs-12 u-mb-14",
                     {locale.tr("Contrairement à l'acrylique fluide, l'huile sort en pâte visqueuse du tube (parts / noisettes), et ce sont les solvants minéraux et médiums qui se dosent au compte-gouttes.", "Unlike fluid acrylics, oil leaves the tube as a dense paste (parts / hazelnuts), while solvents and mediums are metered drop by drop.")}
                 }
@@ -77,7 +77,7 @@ pub(super) fn OilConsistency() -> Element {
                     let thinner = tech.default_medium_in(PaintSystem::Oil);
 
                     rsx! {
-                        h3 { class: "card-title", {locale.tr("📋 Formule de Dosage Précise", "📋 Exact Dropper Formulation")} }
+                        h3 { class: "card-title", {locale.tr("Dosage", "Dosage")} }
 
                         div { class: "grid-2 u-gap-10 u-mb-16",
                             div { class: "card-subtle u-ta-center u-p-12",
@@ -146,7 +146,7 @@ pub(super) fn WetOnWetBlending() -> Element {
             div { class: "card",
                 div { class: "row-between u-mb-12 u-ai-center",
                     h3 { class: "card-title u-m-0",
-                        "🧪 ", {locale.tr("Matrice de Fondu dans le Frais (Wet-on-Wet Blending)", "Wet-on-Wet Blending & Feathering Matrix")}
+                        "🧪 ", {locale.tr("Les consistances deux à deux", "Consistencies two by two")}
                     }
                     span { class: "pill pill-accent",
                         {locale.tr("Compatibilité de Viscosité & Pinceaux", "Viscosity Compatibility & Brushes")}

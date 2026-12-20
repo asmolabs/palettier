@@ -22,7 +22,7 @@ pub fn SettingsView() -> Element {
     rsx! {
         div {
             SectionHeader {
-                title: locale.tr("Paramètres & Sauvegardes", "Settings & Backups").to_string(),
+                title: locale.tr("Paramètres", "Settings").to_string(),
                 subtitle: locale.tr(
                     "Apparence de l'atelier (Jour / Nuit), langue de l'interface (FR / EN), moteur d'IA (trousseau OS sécurisé) et archivage ZIP.",
                     "Studio appearance (Day / Night), interface language (FR / EN), AI engine (secure OS Keychain), and ZIP backups."

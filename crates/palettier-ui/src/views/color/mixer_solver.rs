@@ -103,7 +103,7 @@ pub fn MixerSolverCard(
     rsx! {
         div { class: "card",
             h3 { class: "card-title",
-                {locale.tr("Comment obtenir cette couleur ? (Solveur inverse)", "How to Mix This Color? (Inverse Solver)")}
+                {locale.tr("Trouver le mélange d'une couleur", "Find the mix for a colour")}
             }
 
             // Cross-system catalog color target picker (e.g. Acrylic reference -> Oil mix)
@@ -401,7 +401,7 @@ pub fn GamutMapCard(
     rsx! {
         div { class: "card",
             h3 { class: "card-title",
-                {locale.tr("Carte du gamut chromatique (plan CIELAB a* b*)", "Chromatic Gamut Map (CIELAB a* b* plane)")}
+                {locale.tr("Couleurs atteignables avec la palette", "Colours the palette can reach")}
             }
             div { class: "row-between u-ai-center u-gap-16",
                 GamutMapSvg {
@@ -420,7 +420,7 @@ pub fn GamutMapCard(
                     }
                     div {
                         span { class: "u-fw-700 u-c-pill-ok-text", "◆ " }
-                        {locale.tr("Meilleur mélange calculé par Kubelka-Munk", "Best Kubelka-Munk mix found")}
+                        {locale.tr("Meilleur mélange trouvé", "Best mix found")}
                     }
                 }
             }

@@ -6,7 +6,7 @@
 //! out of reach; the capture mode covers the look.
 
 mod harness;
-mod miniature;
+mod tools;
 mod reference;
 mod shell;
 mod workshop;

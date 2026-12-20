@@ -37,7 +37,7 @@ pub(super) fn Weathering(candidates: Vec<Paint>, palette_name: String) -> Elemen
     rsx! {
         div { class: "grid-2 u-gtc-1fr-1p35fr",
             div { class: "card",
-                h3 { class: "card-title", {locale.tr("Effets d'Intempéries & Grimdark aux Huiles", "Oil Weathering & Grimdark Effects")} }
+                h3 { class: "card-title", {locale.tr("Effet à peindre", "Effect to paint")} }
                 p { class: "muted u-fs-12 u-mb-14",
                     {locale.tr("Les huiles sont reines pour la patine réaliste : temps de travail illimité, estompage sans traces et capillarité naturelle.", "Oils excel at realistic weathering: unlimited open-time, seamless feathering, and natural capillary action.")}
                 }
@@ -98,7 +98,7 @@ pub(super) fn SpecialEffects(candidates: Vec<Paint>, palette_name: String) -> El
     rsx! {
         div { class: "grid-2 u-gtc-1fr-1p35fr",
             div { class: "card",
-                h3 { class: "card-title", {locale.tr("Effets Spéciaux & Textures aux Huiles", "Special Effects & Oil Textures")} }
+                h3 { class: "card-title", {locale.tr("Effet à peindre", "Effect to paint")} }
                 div { class: "u-d-flex u-fd-column u-gap-8",
                     for gore in SpecialEffectGore::ALL {
                         {swatch_option(selected_gore, gore, gore.hex_color(), gore.label(locale))}

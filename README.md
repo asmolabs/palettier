@@ -21,7 +21,7 @@ Every project is painted in one **paint system** — `Oil` or `Acrylic` — chos
 
 **Mixed work** (acrylic base, oil weathering on top) is supported layer by layer: a technique that belongs to one system keeps it, so an *oil wash* on an acrylic piece is still timed and checked as oil. Oil over dry acrylic is the classic workflow; **acrylic over oil is flagged**, since acrylic does not grip an oily film.
 
-Two rules hold everywhere: **a mix never crosses systems** (the mixer searches each system on its own), and the screens that are not tied to a project (catalog, mixer, drying, recipes, miniature tools) follow the **Oil / Acrylic switch** in the top bar, which opening a project sets to that project's system.
+Two rules hold everywhere: **a mix never crosses systems** (the mixer searches each system on its own), and the screens that are not tied to a project (catalog, mixer, drying, recipes, technique tools) follow the **Oil / Acrylic switch** in the top bar, which opening a project sets to that project's system.
 
 Existing databases are migrated in place: every tube, project and palette mix created before the switch is marked as oil.
 
@@ -29,6 +29,7 @@ Existing databases are migrated in place: every tube, project and palette mix cr
 
 ## Key Features
 
+- **Navigation**: four groups in the sidebar. *Établi* (Today, Projects, Palettes), *Couleur* (Mixer, Eyedropper, AI Assistant), *Techniques* (Effects, Drying & mediums, Recipes) and *Référence* (Catalog, Guides). Sections that gather several tools show them as tabs (NMM, OSL, weathering… under Effects; consistency, wet-on-wet, heat box… under Drying), and ⌘K finds any screen, tool or paint.
 - **Workshop & Today Planning**: Real-time tracking of miniature pieces, active coats, open blending windows, and recoat readiness.
 - **Subtractive Color Mixer**: Kubelka-Munk optical modeling, delta-E 2000 matching against 680 oil tubes across 8 ranges (Winsor & Newton Artists' and Winton, Schmincke Norma Professional and Norma Blue, Gamblin, Williamsburg, Scale75 Floww, Abteilung 502) and 1,427 miniature acrylics across 9 ranges.
 - **Fat-Over-Lean Inspector**: Detection of lean-over-fat oil coats, and of acrylic laid over oil.

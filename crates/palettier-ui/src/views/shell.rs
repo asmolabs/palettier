@@ -1,10 +1,10 @@
-use super::color::{AssistantView, EyedropperView, MixerView};
+use super::color::{EyedropperView, MixerView};
 use super::command_palette::CommandPaletteModal;
 use super::hud::PainterHudView;
-use super::miniature::MiniatureView;
-use super::reference::{CatalogView, DryingView, RecipesView};
+use super::reference::CatalogView;
 use super::settings::SettingsView;
-use super::workshop::{PalettesView, ProjectsView, TodayView};
+use super::tools::ToolHost;
+use super::workshop::{ProjectsView, TodayView};
 use crate::actions::settings::{save_locale, save_sidebar_collapsed, save_theme};
 use crate::snapshot;
 use crate::icons::{
@@ -41,12 +41,13 @@ pub fn StudioShell(services: AppServices) -> Element {
     let mixer_target_hex = use_signal(|| "#C87A53".to_string());
     let last_sampled_hex = use_signal(|| None::<String>);
     let command_palette_open = use_signal(|| false);
-    let miniature_tab = use_signal(|| super::miniature::MiniatureTab::ColorSchemePreview.to_idx());
+    let tools = use_signal(std::collections::HashMap::new);
     let paint_system = use_signal(PaintSystem::default);
     let loaded = use_signal(|| false);
     let sidebar_collapsed = use_signal(|| false);
     let mut is_hud = use_signal(|| false);
 
+    super::tools::provide_tool_states();
     let mut app_state = use_context_provider(|| AppState {
         section,
         locale,
@@ -65,7 +66,7 @@ pub fn StudioShell(services: AppServices) -> Element {
         mixer_target_hex,
         last_sampled_hex,
         command_palette_open,
-        miniature_tab,
+        tools,
         paint_system,
         loaded,
         sidebar_collapsed,
@@ -161,20 +162,7 @@ pub fn StudioShell(services: AppServices) -> Element {
                                 app_state.command_palette_open.set(!cur);
                                 return;
                             }
-                            let target = match ch.as_str() {
-                                "m" | "M" => Some(Section::Miniature),
-                                "1" => Some(Section::Today),
-                                "2" => Some(Section::Projects),
-                                "3" => Some(Section::Palettes),
-                                "4" => Some(Section::Mixer),
-                                "5" => Some(Section::Eyedropper),
-                                "6" => Some(Section::Assistant),
-                                "7" => Some(Section::Catalog),
-                                "8" => Some(Section::Drying),
-                                "9" => Some(Section::Recipes),
-                                "0" => Some(Section::Settings),
-                                _ => None,
-                            };
+                            let target = Section::from_shortcut_key(ch.as_str());
                             if let Some(sec) = target {
                                 app_state.section.set(sec);
                             }
@@ -193,7 +181,7 @@ pub fn StudioShell(services: AppServices) -> Element {
                         div { class: "brand-title", "Palettier" }
                         div {
                             class: "brand-subtitle",
-                            "{current_locale.tr(\"Atelier figurine · huile & acrylique\", \"Miniature studio · oil & acrylic\")}"
+                            "{current_locale.tr(\"Figurines · huile & acrylique\", \"Miniatures · oil & acrylic\")}"
                         }
                     }
                     button {
@@ -240,35 +228,9 @@ pub fn StudioShell(services: AppServices) -> Element {
                     NavButton { section: sec, current: current_section, badge: None }
                 }
 
-                div { class: "nav-group-label", "{current_locale.tr(\"Atelier figurine\", \"Miniature studio\")}" }
-                for sec in Section::FIGURINE {
+                div { class: "nav-group-label", "{current_locale.tr(\"Techniques\", \"Techniques\")}" }
+                for sec in Section::TECHNIQUES {
                     NavButton { section: sec, current: current_section, badge: None }
-                }
-                div { class: "nav-sublist",
-                    for (tab_idx, label_fr, label_en, icon) in [
-                        (super::miniature::MiniatureTab::ColorSchemePreview.to_idx(), "Colorisation schéma", "Scheme colorizer", "🪄"),
-                        (super::miniature::MiniatureTab::NmmStudio.to_idx(), "NMM, OSL & couleurs", "NMM, OSL & colours", "🎨"),
-                        (super::miniature::MiniatureTab::Weathering.to_idx(), "Weathering & effets", "Weathering & FX", "🌧️"),
-                        (super::miniature::MiniatureTab::BatchSquad.to_idx(), "Escouade & entretien", "Squad & care", "👥"),
-                    ] {
-                        {
-                            let cur_mini = super::miniature::MiniatureTab::from_idx(*app_state.miniature_tab.read());
-                            let target_tab = super::miniature::MiniatureTab::from_idx(tab_idx);
-                            let is_active = current_section == Section::Miniature
-                                && cur_mini.sidebar_bucket() == target_tab.sidebar_bucket();
-                            rsx! {
-                                button {
-                                    class: if is_active { "nav-subitem active" } else { "nav-subitem" },
-                                    onclick: move |_| {
-                                        app_state.section.set(Section::Miniature);
-                                        app_state.miniature_tab.set(tab_idx);
-                                    },
-                                    span { "{icon}" }
-                                    span { {current_locale.tr(label_fr, label_en)} }
-                                }
-                            }
-                        }
-                    }
                 }
 
                 div { class: "nav-group-label", "{current_locale.tr(\"Référence\", \"Reference\")}" }
@@ -383,15 +345,16 @@ pub fn StudioShell(services: AppServices) -> Element {
                     match current_section {
                         Section::Today => rsx! { TodayView {} },
                         Section::Projects => rsx! { ProjectsView {} },
-                        Section::Palettes => rsx! { PalettesView {} },
-                        Section::Miniature => rsx! { MiniatureView {} },
                         Section::Eyedropper => rsx! { EyedropperView {} },
-                        Section::Assistant => rsx! { AssistantView {} },
                         Section::Mixer => rsx! { MixerView {} },
                         Section::Catalog => rsx! { CatalogView {} },
-                        Section::Drying => rsx! { DryingView {} },
-                        Section::Recipes => rsx! { RecipesView {} },
                         Section::Settings => rsx! { SettingsView {} },
+                        Section::Palettes
+                        | Section::Assistant
+                        | Section::Effects
+                        | Section::Drying
+                        | Section::Recipes
+                        | Section::Guides => rsx! { ToolHost { key: "{current_section:?}", section: current_section } },
                     }
                 }
             }

@@ -32,7 +32,7 @@ pub(super) fn Pigments(candidates: Vec<Paint>) -> Element {
         div { class: "grid-2 u-gtc-1fr-1p35fr u-gap-16",
             // Left: Pigment Selector
             div { class: "card",
-                h3 { class: "card-title", {locale.tr("🏜️ Poudres de Pigments de Weathering", "🏜️ Weathering Dry Pigments")} }
+                h3 { class: "card-title", {locale.tr("Pigments en poudre", "Powder pigments")} }
                 p { class: "muted u-fs-12 u-mb-14",
                     {locale.tr("Les pigments purs permettent de recréer l'accumulation de poussière, terre calcinée et suie avec une matité absolue impossible à atteindre avec un liant.", "Dry pigments recreate dust, baked earth and engine soot with dead-flat velvety texture.")}
                 }

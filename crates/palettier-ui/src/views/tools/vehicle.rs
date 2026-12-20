@@ -31,7 +31,7 @@ pub(super) fn VehicleWeathering(candidates: Vec<Paint>) -> Element {
             div { class: "card",
                 div { class: "row-between u-mb-12 u-ai-center",
                     h3 { class: "card-title u-m-0",
-                        "🪖 ", {locale.tr("Jus & Filtres Véhicules (Équivalents Abteilung 502 / Ammo Mig)", "AFV & Vehicle Weathering (Abteilung 502 / Mig Equivalents)")}
+                        "🪖 ", {locale.tr("Jus et filtres (équivalents Abteilung 502 / Ammo Mig)", "Washes and filters (Abteilung 502 / Ammo Mig equivalents)")}
                     }
                     span { class: "pill pill-accent",
                         {locale.tr("Formules aux Tubes d'Huile d'Artiste", "Artist Oil Tube Formulas")}

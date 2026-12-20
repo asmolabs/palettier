@@ -37,7 +37,7 @@ pub(super) fn GlazePreview(candidates: Vec<Paint>) -> Element {
                 div { class: "row-between u-ai-center u-mb-12",
                     div {
                         h3 { class: "card-title u-m-0",
-                            {locale.tr("🖼️ Simulation Optique de Glacis d'Huile sur Sous-Couche Zénithale", "🖼️ Optical Oil Glaze on Zenithal Primer Simulator")}
+                            {locale.tr("Glacis et sous-couche", "Glaze and undercoat")}
                         }
                         p { class: "muted u-fs-12 u-m-2-0-0-0",
                             {locale.tr("Visualisez la physique du glacis d'huile : la lumière traverse le pigment transparent, rebondit sur le blanc spéculaire zénithal et s'éteint dans les ombres physiques.", "Simulate physical oil glazes: light transmits through transparent pigments, reflects off zenithal white, and extinguishes in deep recesses.")}
@@ -88,7 +88,7 @@ pub(super) fn GlazePreview(candidates: Vec<Paint>) -> Element {
 
             // 5-step Zenithal Glaze Visualizer
             div { class: "card",
-                h3 { class: "card-title", {locale.tr("Échelle Optique Zénithale Glacée", "Optical Zenithal Glazed Ladder")} }
+                h3 { class: "card-title", {locale.tr("Rendu du glacis sur chaque valeur", "The glaze over each value")} }
                 div { class: "u-d-flex u-fd-column u-gap-8",
                     for (name_fr, name_en, lum) in OilGlazeZenithalSimulator::ZENITHAL_LEVELS {
                         {

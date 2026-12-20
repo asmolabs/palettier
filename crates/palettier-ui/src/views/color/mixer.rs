@@ -72,10 +72,10 @@ pub fn MixerView() -> Element {
     rsx! {
         div {
             SectionHeader {
-                title: locale.tr("Mélangeur & Simulateur Kubelka-Munk", "Kubelka-Munk Mixer & Simulator").to_string(),
+                title: locale.tr("Mélangeur", "Mixer").to_string(),
                 subtitle: locale.tr(
-                    "Composez librement une recette en parts à gauche (avec répartition en volume vs poids pigmentaire), ou laissez le solveur Kubelka-Munk trouver le dosage optimal à droite.",
-                    "Freely compose a part-based recipe on the left (comparing volume share vs pigment strength), or let the inverse Kubelka-Munk solver find optimal ratios on the right."
+                    "À gauche, composez un mélange en parts et voyez la couleur obtenue. À droite, donnez une couleur visée : Palettier cherche le dosage avec vos tubes.",
+                    "On the left, build a mix in parts and see the resulting colour. On the right, give a target colour: Palettier finds the ratios with your tubes."
                 ).to_string(),
                 actions: None
             }

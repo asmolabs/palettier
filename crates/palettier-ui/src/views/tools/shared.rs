@@ -1,5 +1,5 @@
-//! What several miniature tools share: picking the candidate tubes, the closest mix of a
-//! target, the link to the Mixer and the clipboard.
+//! What several tools share: picking the candidate tubes, the closest mix of a
+//! target, and the link to the Mixer.
 
 use crate::state::{AppServices, AppState, Section};
 use crate::theme::ColorSwatch;
@@ -28,31 +28,6 @@ pub(super) fn active_candidates(palettes: &[Palette], idx: usize, system_paints:
         Some(palette) => palette.paints.clone(),
         None => system_paints.iter().filter(|p| p.in_stock).cloned().collect(),
     }
-}
-
-/// The tubes an acrylic is matched with: always oil. In oil, the active candidates; in
-/// acrylic, every in-stock oil tube of the catalog.
-pub(super) fn oil_candidates(system: PaintSystem, active: &[Paint], catalog: &[Paint]) -> Vec<Paint> {
-    if system == PaintSystem::Oil {
-        active.to_vec()
-    } else {
-        catalog
-            .iter()
-            .filter(|p| p.system == PaintSystem::Oil && p.in_stock)
-            .cloned()
-            .collect()
-    }
-}
-
-/// The acrylic pots of the catalog, sorted by brand then name.
-pub(super) fn acrylic_catalog(catalog: &[Paint]) -> Vec<Paint> {
-    let mut all: Vec<Paint> = catalog
-        .iter()
-        .filter(|p| p.system == PaintSystem::Acrylic)
-        .cloned()
-        .collect();
-    all.sort_by(|a, b| a.brand.cmp(&b.brand).then(a.name.cmp(&b.name)));
-    all
 }
 
 /// Stable key of a catalog paint in a select: brand and name are unique together.
@@ -105,12 +80,6 @@ fn cache_key(target: Rgb, pool_fp: u64) -> MixCacheKey {
         (target.r().to_bits(), target.g().to_bits(), target.b().to_bits()),
         pool_fp,
     )
-}
-
-/// Returns `Some(cached)` if `(target, candidates)` was already solved, or `None` on a miss.
-pub(super) fn cached_best_mix(target: Rgb, candidates: &[Paint]) -> Option<Option<MixSuggestion>> {
-    let key = cache_key(target, pool_fingerprint(candidates));
-    MIX_CACHE.lock().ok()?.map.get(&key).cloned()
 }
 
 fn store_best_mix(key: MixCacheKey, value: Option<MixSuggestion>) {
@@ -174,33 +143,6 @@ pub(super) fn swatch_option<T: Copy + PartialEq + 'static>(
     }
 }
 
-pub(super) fn copy_to_clipboard(text: &str) {
-    use std::io::Write;
-    #[cfg(target_os = "macos")]
-    let candidates: &[(&str, &[&str])] = &[("pbcopy", &[])];
-    #[cfg(target_os = "linux")]
-    let candidates: &[(&str, &[&str])] = &[("wl-copy", &[]), ("xclip", &["-selection", "clipboard"])];
-    #[cfg(target_os = "windows")]
-    let candidates: &[(&str, &[&str])] = &[("clip", &[])];
-    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
-    let candidates: &[(&str, &[&str])] = &[];
-
-    for (cmd, args) in candidates {
-        if let Ok(mut child) = std::process::Command::new(cmd)
-            .args(*args)
-            .stdin(std::process::Stdio::piped())
-            .spawn()
-        {
-            if let Some(mut stdin) = child.stdin.take() {
-                let _ = stdin.write_all(text.as_bytes());
-            }
-            let _ = child.wait();
-            return;
-        }
-    }
-    tracing::warn!("No system clipboard command available on this platform");
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -224,31 +166,6 @@ mod tests {
         let fallback = active_candidates(&palettes, 1, &drawer);
         assert_eq!(1, fallback.len());
         assert_eq!("Titanium White", fallback[0].name);
-    }
-
-    #[test]
-    fn acrylics_are_matched_with_in_stock_oils_only() {
-        let catalog = vec![
-            paint("Citadel", "Mephiston Red", PaintSystem::Acrylic, true),
-            paint("W&N", "Cadmium Red", PaintSystem::Oil, true),
-            paint("W&N", "Alizarin", PaintSystem::Oil, false),
-        ];
-        let active = vec![catalog[0].clone()];
-        let oils = oil_candidates(PaintSystem::Acrylic, &active, &catalog);
-        assert_eq!(vec!["Cadmium Red"], oils.iter().map(|p| p.name.as_str()).collect::<Vec<_>>());
-        assert_eq!(active, oil_candidates(PaintSystem::Oil, &active, &catalog));
-    }
-
-    #[test]
-    fn acrylic_catalog_is_sorted_by_brand_then_name() {
-        let catalog = vec![
-            paint("Vallejo", "Flat Red", PaintSystem::Acrylic, true),
-            paint("Citadel", "Mephiston Red", PaintSystem::Acrylic, true),
-            paint("Citadel", "Abaddon Black", PaintSystem::Acrylic, true),
-            paint("W&N", "Cadmium Red", PaintSystem::Oil, true),
-        ];
-        let names: Vec<String> = acrylic_catalog(&catalog).into_iter().map(|p| p.name).collect();
-        assert_eq!(vec!["Abaddon Black", "Mephiston Red", "Flat Red"], names);
     }
 
     #[test]

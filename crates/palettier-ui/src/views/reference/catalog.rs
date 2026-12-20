@@ -383,7 +383,7 @@ fn PaintTable(
             table { class: "data-table",
                 thead {
                     tr {
-                        th { {locale.tr("Masstone / Coupe", "Masstone / Tint")} }
+                        th { {locale.tr("Pur / éclairci", "Pure / tinted")} }
                         th { {locale.tr("Marque & Nom", "Brand & Name")} }
                         th { "Pigments" }
                         th { {locale.tr("Opacité / Séchage", "Opacity / Drying")} }

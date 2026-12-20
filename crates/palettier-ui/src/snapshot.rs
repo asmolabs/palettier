@@ -6,25 +6,13 @@
 //! recording permission. Not used in normal runs.
 
 use crate::state::{AppState, Section, ThemeMode};
-use crate::views::miniature::MiniatureTab;
+use crate::views::tools::Tool;
 use palettier_domain::i18n::Locale;
 use dioxus::prelude::*;
 use std::path::PathBuf;
 use std::time::Duration;
 
-const SECTIONS: [Section; 11] = [
-    Section::Today,
-    Section::Projects,
-    Section::Palettes,
-    Section::Mixer,
-    Section::Eyedropper,
-    Section::Assistant,
-    Section::Catalog,
-    Section::Drying,
-    Section::Recipes,
-    Section::Miniature,
-    Section::Settings,
-];
+const SECTIONS: [Section; 12] = Section::ALL;
 
 pub fn target_dir() -> Option<PathBuf> {
     std::env::var_os("PALETTIER_SNAPSHOT_DIR").map(PathBuf::from)
@@ -36,13 +24,12 @@ pub fn run(mut state: AppState, dir: PathBuf) {
         // Let the initial data load settle.
         tokio::time::sleep(Duration::from_millis(2500)).await;
         state.locale.set(Locale::Fr);
-        // Every miniature tool, in dark theme.
+        // Every tool, in dark theme.
         state.theme.set(ThemeMode::Dark);
-        state.section.set(Section::Miniature);
-        for tab in MiniatureTab::ALL {
-            state.miniature_tab.set(tab.to_idx());
+        for (i, tool) in Tool::ALL.into_iter().enumerate() {
+            state.open_tool(tool);
             tokio::time::sleep(Duration::from_millis(700)).await;
-            let name = format!("tool-{:02}-{:?}.html", tab.to_idx(), tab).to_lowercase();
+            let name = format!("tool-{i:02}-{tool:?}.html").to_lowercase();
             capture(&dir.join(name)).await;
         }
         for theme in [ThemeMode::Dark, ThemeMode::Light, ThemeMode::Neutral] {

@@ -5,6 +5,9 @@ use dioxus::prelude::*;
 
 async fn new_project(ui: &mut Ui, name: &str, system: &str) {
     ui.click_in("sidebar", "Projets").await;
+    if !ui.text().contains("Peinte à") {
+        ui.click("+ Nouveau projet").await;
+    }
     ui.type_into("ex. Grognard de la Garde", name).await;
     ui.click_in("system-switch", system).await;
     ui.click("+ Créer le projet").await;
@@ -16,9 +19,8 @@ async fn creating_an_acrylic_project_opens_it_in_acrylic() {
     new_project(&mut ui, "Space Marine", "Acrylique").await;
 
     ui.assert_shows("Mes pièces (1)").await;
-    ui.assert_shows("Space Marine 1 zone").await;
-    ui.assert_shows("Space Marine Acrylique 7 tubes figés")
-        .await;
+    ui.assert_shows("Space Marine Acrylique 1 zone").await;
+    ui.assert_shows("Space Marine Acrylique 7 tubes").await;
     // No subject was given: no empty « Sujet : » line.
     ui.assert_hides("Sujet :").await;
     // The sidebar follows the open project.
@@ -70,7 +72,7 @@ async fn adding_a_zone_adds_five_layers() {
     ui.click("+ Ajouter la zone").await;
 
     ui.assert_shows("Dolman · Drap").await;
-    ui.assert_shows("Hussard 2 zones").await;
+    ui.assert_shows("Hussard Huile 2 zones").await;
     assert_eq!(ui.peek(|s| s.projects.peek()[0].zones.len()), 2);
 }
 
@@ -78,7 +80,9 @@ async fn adding_a_zone_adds_five_layers() {
 async fn deleting_a_project_says_so() {
     let mut ui = Ui::studio().await;
     new_project(&mut ui, "Dragon", "Huile").await;
-    ui.click("Supprimer définitivement ce projet").await;
+    ui.click_in("project-toolbar", "Supprimer").await;
+    assert_eq!(ui.peek(|s| s.projects.peek().len()), 1, "the first click only asks");
+    ui.click_in("project-toolbar", "Supprimer définitivement").await;
 
     ui.assert_shows("Projet « Dragon » supprimé.").await;
     ui.assert_shows("Mes pièces (0)").await;
@@ -91,6 +95,7 @@ async fn creating_a_palette_lists_it() {
     let mut ui = Ui::studio().await;
     ui.click_in("sidebar", "Palettes").await;
     ui.assert_shows("Palettes enregistrées (3)").await;
+    ui.click("+ Nouvelle palette").await;
     ui.type_into("ex. Drap impérial bleu", "Drap bleu").await;
     ui.type_into("ex. Uniformes 75mm", "Uniformes").await;
     ui.click("+ Créer la palette").await;

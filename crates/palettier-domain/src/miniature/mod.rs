@@ -31,38 +31,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn miniature_ladder_produces_5_ordered_contrast_steps() {
-        let base = Rgb::of_hex("#9A1115").unwrap(); // Mephiston Red
-        let ladder = MiniatureLadder::of_basecoat(base);
-        let steps = ladder.steps_hex();
-        assert_eq!(steps.len(), 5);
-        // Deep shadow must be substantially darker than base
-        assert!(ladder.deep_shadow.r() < base.r());
-        // Edge highlight must be substantially brighter than base
-        assert!(ladder.edge_highlight.r() > base.r() || ladder.edge_highlight.g() > base.g());
-    }
-
-    #[test]
     fn weathering_effects_all_have_labels_and_recipes() {
         for effect in WeatheringEffect::ALL {
             assert!(!effect.label(Locale::Fr).is_empty());
             assert!(Rgb::of_hex(effect.hex_color()).is_ok(), "la teinte se mélange depuis la palette");
             assert!(Rgb::of_hex(effect.hex_color()).is_ok());
         }
-    }
-
-    #[test]
-    fn batch_squad_tracks_progress() {
-        let mut squad = BatchSquad::standard_space_marine_squad("Intercessors", 5);
-        assert_eq!(squad.total_tasks(), 45); // 5 x 9
-        assert_eq!(squad.completed_tasks(), 0);
-        assert_eq!(squad.progress_pct(), 0.0);
-
-        squad.toggle(0, 0);
-        squad.toggle(0, 1);
-        assert_eq!(squad.completed_tasks(), 2);
-        assert!(squad.progress_pct() > 4.0);
-        assert!(squad.mother_mix_multiplier() > 1.5);
     }
 
     #[test]
@@ -92,16 +66,11 @@ mod tests {
     }
 
     #[test]
-    fn special_effects_and_brush_care() {
+    fn special_effects_have_mixable_colours() {
         for fx in SpecialEffectGore::ALL {
             assert!(Rgb::of_hex(fx.hex_color()).is_ok());
             assert!(Rgb::of_hex(fx.hex_color()).is_ok());
         }
-
-        let mut brush = BrushTracker::new("Test Brush", "Raphael", "#1", "Kolinsky");
-        assert!(!brush.needs_deep_clean());
-        brush.uses_count = 10;
-        assert!(brush.needs_deep_clean());
     }
 
     #[test]
@@ -139,40 +108,12 @@ mod tests {
     }
 
     #[test]
-    fn dry_pigment_and_army_recipe_sheet() {
+    fn dry_pigments_have_tips_and_colours() {
         for p in DryPigmentEffect::ALL {
             assert!(Rgb::of_hex(p.dry_hex()).is_ok());
             assert!(Rgb::of_hex(p.fixed_hex()).is_ok());
             assert!(!p.application_tip_i18n(Locale::Fr).is_empty());
         }
-
-        // A blank sheet carries no recipe of its own.
-        assert!(ArmyRecipeSheet::default().oil_mix_formula.is_empty());
-
-        let sheet = ArmyRecipeSheet {
-            army_name: "Compagnie rouge".to_string(),
-            unit_name: "Escouade A".to_string(),
-            base_acrylic: "Mephiston Red (Citadel)".to_string(),
-            oil_mix_formula: "2 parts A + 1 part B".to_string(),
-            ..ArmyRecipeSheet::default()
-        };
-        let md = sheet.to_markdown(Locale::Fr);
-        assert!(sheet.to_markdown(Locale::En).contains("Recipe sheet"));
-        assert!(md.contains("Compagnie rouge"));
-        assert!(md.contains("2 parts A + 1 part B"));
-
-        let html = sheet.to_printable_html(Locale::Fr);
-        assert!(sheet.to_printable_html(Locale::En).contains("lang=\"en\""));
-        assert!(html.contains("<!DOCTYPE html>"));
-        assert!(html.contains("Escouade A"));
-
-        let mut xss_sheet = sheet;
-        xss_sheet.army_name = "<script>alert('xss')</script>".to_string();
-        xss_sheet.base_hex = "#FF0000; background-image: url(javascript:alert(1))".to_string();
-        let xss_html = xss_sheet.to_printable_html(Locale::Fr);
-        assert!(!xss_html.contains("<script>"));
-        assert!(xss_html.contains("&lt;script&gt;alert(&#39;xss&#39;)&lt;/script&gt;"));
-        assert!(!xss_html.contains("javascript:alert"));
     }
 
     #[test]

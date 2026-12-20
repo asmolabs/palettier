@@ -20,7 +20,7 @@ pub fn TodayView() -> Element {
     rsx! {
         div {
             SectionHeader {
-                title: locale.tr("Aujourd'hui à l'établi", "Today on the Workbench").to_string(),
+                title: locale.tr("Aujourd'hui", "Today").to_string(),
                 subtitle: locale.tr(
                     "Pièces reprenables maintenant, couches en séchage et mélanges ouverts sur la palette.",
                     "Pieces ready to recoat now, drying layers, and open mixes on your palette."

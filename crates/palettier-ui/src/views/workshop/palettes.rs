@@ -31,21 +31,34 @@ pub fn PalettesView() -> Element {
     let selected_idx = use_signal(|| 0usize);
     let effective_idx = selected_idx().min(palettes.len().saturating_sub(1));
     let active_pal = palettes.get(effective_idx).cloned();
+    let mut show_new = use_signal(|| palettes.is_empty());
 
     rsx! {
         div {
             SectionHeader {
-                title: locale.tr("Palettes de travail", "Working Palettes").to_string(),
+                title: locale.tr("Palettes", "Palettes").to_string(),
                 subtitle: locale.tr(
-                    "Sélections cohérentes de tubes pour vos sujets (Zorn, carnations, blindages...).",
-                    "Curated tube selections for your subjects (Zorn, skin tones, armor...)."
+                    "Les tubes que vous sortez pour un sujet (Zorn, carnations, blindages…), et ce qu'ils permettent de mélanger.",
+                    "The tubes you put out for a subject (Zorn, skin tones, armour…), and what they can mix."
                 ).to_string(),
-                actions: None
+                actions: rsx! {
+                    button {
+                        class: if show_new() { "btn" } else { "btn-primary" },
+                        onclick: move |_| show_new.set(!show_new()),
+                        if show_new() {
+                            {locale.tr("Fermer", "Close")}
+                        } else {
+                            {locale.tr("+ Nouvelle palette", "+ New palette")}
+                        }
+                    }
+                }
             }
 
             div { class: "grid-3",
                 div {
-                    NewPaletteCard { selected_idx }
+                    if show_new() {
+                        NewPaletteCard { selected_idx, show_new }
+                    }
                     PaletteList { selected_idx, effective_idx }
                 }
 
@@ -65,7 +78,7 @@ pub fn PalettesView() -> Element {
 
 /// Name, purpose and notes of a new palette, and the Norma Blue set.
 #[component]
-fn NewPaletteCard(selected_idx: Signal<usize>) -> Element {
+fn NewPaletteCard(selected_idx: Signal<usize>, show_new: Signal<bool>) -> Element {
     let mut state = use_context::<AppState>();
     let services = use_context::<AppServices>();
     let locale = *state.locale.read();
@@ -86,7 +99,9 @@ fn NewPaletteCard(selected_idx: Signal<usize>) -> Element {
             let svc = svc.clone();
             spawn(async move {
                 if let Ok(Some(all)) = palettes::create_palette(&svc, &name, &purpose, &notes).await {
+                    selected_idx.set(all.len().saturating_sub(1));
                     state.palettes.set(all);
+                    show_new.set(false);
                     new_name.set(String::new());
                     new_purpose.set(String::new());
                     new_notes.set(String::new());
@@ -103,6 +118,7 @@ fn NewPaletteCard(selected_idx: Signal<usize>) -> Element {
             if let Ok(all) = palettes::add_norma_blue_set(&svc, &pts, loc).await {
                 selected_idx.set(all.len().saturating_sub(1));
                 state.palettes.set(all);
+                show_new.set(false);
                 state.notify(loc.tr("Palette Schmincke Norma Blue (8 tubes) ajoutée.", "Schmincke Norma Blue (8 tubes) palette added."));
             }
         });
@@ -110,7 +126,7 @@ fn NewPaletteCard(selected_idx: Signal<usize>) -> Element {
 
     rsx! {
         div { class: "card",
-            h3 { class: "card-title", {locale.tr("Nouvelle palette", "New Palette")} }
+            h3 { class: "card-title", {locale.tr("Nouvelle palette", "New palette")} }
             div { class: "u-mb-8",
                 label { class: "field-label", {locale.tr("Nom", "Name")} }
                 input {
@@ -372,7 +388,7 @@ fn PaletteTubeTable(pal: Palette) -> Element {
             thead {
                 tr {
                     th { "Code" }
-                    th { {locale.tr("Masstone / Coupe 1:10", "Masstone / 1:10 Tint")} }
+                    th { {locale.tr("Pur / éclairci", "Pure / tinted")} }
                     th { {locale.tr("Marque & Nom", "Brand & Name")} }
                     th { {locale.tr("Comportement à l'établi", "Workbench Behavior")} }
                     th { "Pigments" }
@@ -637,7 +653,7 @@ fn PaletteGamut(pal: Palette) -> Element {
     rsx! {
         div { class: "grid-2",
             div { class: "card",
-                h3 { class: "card-title", {locale.tr("Couverture Gamut CIELAB (a* / b*)", "CIELAB Gamut Coverage (a* / b*)")} }
+                h3 { class: "card-title", {locale.tr("Couleurs atteignables", "Reachable colours")} }
                 p { class: "muted u-fs-11p5 u-mb-10",
                     if locale.is_fr() {
                         "Polygone chromatique couvert par les {pal.paints.len()} tubes de la palette et leurs coupes au blanc."

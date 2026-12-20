@@ -36,7 +36,7 @@ pub(super) fn OilHarmonies(candidates: Vec<Paint>) -> Element {
                 div { class: "row-between u-mb-12 u-ai-center",
                     div {
                         h3 { class: "card-title u-m-0",
-                            {locale.tr("🎡 Roue Chromatique & Harmonies d'Ombrage à l'Huile", "🎡 Color Harmonies & Oil Shadow Wheel")}
+                            {locale.tr("Harmonies autour d'un tube", "Harmonies around a tube")}
                         }
                         p { class: "muted u-fs-12 u-m-2-0-0-0",
                             {locale.tr("Contrairement aux aplats acryliques, l'huile permet d'éteindre une teinte avec sa complémentaire translucide (Ombre d'Extinction) plutôt qu'avec du noir qui salit.", "Unlike flat acrylics, oils allow desaturating via a translucent complementary filter (Extinction Shadow) instead of muddying tube black.")}

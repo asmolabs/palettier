@@ -27,7 +27,7 @@ pub(super) fn PaletteLayout() -> Element {
             div { class: "card",
                 div { class: "row-between u-mb-12 u-ai-center",
                     h3 { class: "card-title u-m-0",
-                        "🗺️ ", {locale.tr("Guide d'Agencement de la Palette Physique d'Atelier", "Physical Studio Palette Layout Guide")}
+                        {locale.tr("Dispositions types", "Standard layouts")}
                     }
                     span { class: "pill pill-accent",
                         {locale.tr("Prévention de la contamination des pigments", "Pigment Contamination Prevention")}

@@ -1,16 +1,6 @@
-//! Colour tools: value ladders, harmonies, non-metallic metal, light sources, glaze preview and palette layout.
+//! Colour tools: harmonies, non-metallic metal, light sources, glaze preview and palette layout.
 
 use super::*;
-
-/// Standard 5-step miniature painting ladder (Deep shadow -> Shadow -> Basecoat -> Volumetric Highlight -> Edge Highlight).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct MiniatureLadder {
-    pub deep_shadow: Rgb,
-    pub shadow: Rgb,
-    pub basecoat: Rgb,
-    pub highlight: Rgb,
-    pub edge_highlight: Rgb,
-}
 
 fn rgb_to_hsv(rgb: Rgb) -> (f64, f64, f64) {
     let r = rgb.r();
@@ -54,69 +44,6 @@ fn hsv_to_rgb(h: f64, s: f64, v: f64) -> Rgb {
     };
     let m = v - c;
     Rgb::new(r1 + m, g1 + m, b1 + m)
-}
-
-impl MiniatureLadder {
-    /// Generates a coherent 5-step ladder from a basecoat color, respecting chromatic shift
-    /// (cooler deep shadows via umber/indigo tones, warmer or brighter volumetric highlights).
-    pub fn of_basecoat(base: Rgb) -> Self {
-        let (h, s, v) = rgb_to_hsv(base);
-
-        // 1. Deep Shadow: darker (v*0.28), slightly desaturated and pushed towards cool earth / blue
-        let ds_h = if (30.0..=90.0).contains(&h) { (h - 20.0).rem_euclid(360.0) } else { h };
-        let ds = hsv_to_rgb(ds_h, (s * 1.15).min(1.0), (v * 0.32).max(0.04));
-
-        // 2. Shadow: form shadow (v*0.60)
-        let s_tone = hsv_to_rgb(h, (s * 1.05).min(1.0), (v * 0.62).max(0.08));
-
-        // 3. Basecoat: untouched
-        let bc = base;
-
-        // 4. Volumetric Highlight: higher value, slightly reduced saturation (v*1.28, s*0.82)
-        let hl_h = if (0.0..=50.0).contains(&h) { (h + 8.0).min(60.0) } else { h };
-        let hl = hsv_to_rgb(hl_h, (s * 0.78).max(0.08), (v * 1.25).min(0.96));
-
-        // 5. Edge Highlight / Catchlight: crisp arris line, high value (v*1.42, s*0.45)
-        let eh_h = if (30.0..=90.0).contains(&h) { (h + 5.0).min(65.0) } else { h };
-        let eh = hsv_to_rgb(eh_h, (s * 0.42).max(0.04), (v * 1.45).min(0.99));
-
-        Self {
-            deep_shadow: ds,
-            shadow: s_tone,
-            basecoat: bc,
-            highlight: hl,
-            edge_highlight: eh,
-        }
-    }
-
-    pub fn steps_hex(&self) -> [String; 5] {
-        [
-            self.deep_shadow.to_hex(),
-            self.shadow.to_hex(),
-            self.basecoat.to_hex(),
-            self.highlight.to_hex(),
-            self.edge_highlight.to_hex(),
-        ]
-    }
-
-    pub fn role_labels_i18n(&self, locale: Locale) -> [&'static str; 5] {
-        match locale {
-            Locale::Fr => [
-                "1. Ombre profonde / Creux d'occlusion",
-                "2. Ombre de forme",
-                "3. Couleur de base",
-                "4. Éclaircissement volumétrique",
-                "5. Rehaut d'arête / Spéculaire",
-            ],
-            Locale::En => [
-                "1. Deep Occlusion Shadow",
-                "2. Form Shadow",
-                "3. Basecoat",
-                "4. Volumetric Highlight",
-                "5. Edge Highlight / Specular",
-            ],
-        }
-    }
 }
 
 /// Object Source Lighting (OSL) energy source preset.

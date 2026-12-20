@@ -78,8 +78,8 @@ fn LayerTable(proj: Project, z_idx: usize) -> Element {
                 tr {
                     th { {locale.tr("Rôle", "Role")} }
                     th { {locale.tr("Cible", "Target")} }
-                    th { {locale.tr("Recette Kubelka-Munk & Technique", "Kubelka-Munk Recipe & Technique")} }
-                    th { {locale.tr("État de pose", "Coat Status")} }
+                    th { {locale.tr("Mélange & technique", "Mix & technique")} }
+                    th { {locale.tr("État", "Status")} }
                     th { "" }
                 }
             }

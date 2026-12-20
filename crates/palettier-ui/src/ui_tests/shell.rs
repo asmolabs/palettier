@@ -8,17 +8,18 @@ use dioxus::prelude::*;
 async fn sidebar_opens_every_screen() {
     let mut ui = Ui::studio().await;
     let screens = [
-        ("Projets", "Projets & Pièces"),
-        ("Palettes", "Palettes de travail"),
-        ("Mélangeur", "Mélangeur & Simulateur Kubelka-Munk"),
-        ("Pipette", "Pipette & Relevés sur référence"),
-        ("Assistant IA", "Assistant de plan de peinture"),
-        ("Atelier Figurine", "Atelier Figurine & Modélisme"),
+        ("Projets", "Vos pièces zone par zone"),
+        ("Palettes", "Les tubes que vous sortez pour un sujet"),
+        ("Mélangeur", "Palettier cherche le dosage avec vos tubes"),
+        ("Pipette", "Photo de référence"),
+        ("Assistant IA", "Plan de peinture"),
+        ("Effets", "Métal non métallique (NMM)"),
+        ("Séchage & médiums", "Séchage de l'huile"),
+        ("Recettes", "Mes recettes"),
         ("Catalogue", "Catalogue des peintures à l'huile"),
-        ("Séchage", "Calculateur de séchage à l'huile"),
-        ("Recettes", "Recettes & séquences d'étapes"),
-        ("Paramètres", "Paramètres & Sauvegardes"),
-        ("Aujourd'hui", "Aujourd'hui à l'établi"),
+        ("Guides", "Mat, satiné ou brillant"),
+        ("Paramètres", "Mode Jour"),
+        ("Aujourd'hui", "Pièces en cours"),
     ];
     for (nav, heading) in screens {
         ui.click_in("sidebar", nav).await;
@@ -31,28 +32,37 @@ async fn shortcuts_switch_screens_and_open_search() {
     let mut ui = Ui::studio().await;
     ui.press_cmd("2").await;
     assert_eq!(ui.peek(|s| *s.section.peek()), Section::Projects);
-    ui.press_cmd("m").await;
-    assert_eq!(ui.peek(|s| *s.section.peek()), Section::Miniature);
-    ui.press_cmd("0").await;
+    ui.press_cmd("7").await;
+    assert_eq!(ui.peek(|s| *s.section.peek()), Section::Effects);
+    ui.press_cmd("g").await;
+    assert_eq!(ui.peek(|s| *s.section.peek()), Section::Guides);
+    ui.press_cmd(",").await;
     assert_eq!(ui.peek(|s| *s.section.peek()), Section::Settings);
 
     ui.press_cmd("k").await;
-    ui.assert_shows("Palette de Commandes & Recherche Globale")
-        .await;
+    ui.assert_shows("Échap pour fermer").await;
     ui.press_cmd("k").await;
-    ui.assert_hides("Palette de Commandes & Recherche Globale")
-        .await;
+    ui.assert_hides("Échap pour fermer").await;
 }
 
 #[tokio::test(flavor = "current_thread")]
 async fn command_palette_finds_a_screen_and_goes_there() {
     let mut ui = Ui::studio().await;
     ui.click("Recherche globale & commandes (⌘K)").await;
-    ui.type_into("Rechercher un outil", "séchage").await;
-    ui.click_in("modal-backdrop", "Temps de Séchage").await;
+    ui.type_into("Rechercher un écran", "séchage").await;
+    ui.click_in("modal-backdrop", "Séchage & médiums").await;
     assert_eq!(ui.peek(|s| *s.section.peek()), Section::Drying);
-    ui.assert_hides("Palette de Commandes & Recherche Globale")
-        .await;
+    ui.assert_hides("Échap pour fermer").await;
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn command_palette_opens_a_tool_in_its_section() {
+    let mut ui = Ui::studio().await;
+    ui.press_cmd("k").await;
+    ui.type_into("Rechercher un écran", "rouille").await;
+    ui.click_in("modal-backdrop", "Effets › Usure").await;
+    assert_eq!(ui.peek(|s| *s.section.peek()), Section::Effects);
+    ui.assert_shows("Usure & salissures").await;
 }
 
 #[tokio::test(flavor = "current_thread")]
@@ -65,8 +75,8 @@ async fn painting_system_drives_the_screens_outside_a_project() {
     ui.click_in("sidebar", "Catalogue").await;
     ui.assert_shows("1427 références").await;
     ui.assert_hides("Catalogue des peintures à l'huile").await;
-    ui.click_in("sidebar", "Séchage").await;
-    ui.assert_hides("Calculateur de séchage à l'huile").await;
+    ui.click_in("sidebar", "Séchage & médiums").await;
+    ui.assert_shows("Séchage de l'acrylique").await;
     ui.click_in("sidebar", "Recettes").await;
     ui.assert_hides("à l'huile, vérifiez la règle du gras sur maigre")
         .await;
@@ -149,16 +159,11 @@ async fn sidebar_collapses_and_expands() {
 }
 
 #[tokio::test(flavor = "current_thread")]
-async fn command_palette_follows_the_system_and_the_language() {
+async fn command_palette_follows_the_language() {
     let mut ui = Ui::studio().await;
-    ui.click_in("system-segment", "Acrylique").await;
     ui.press_cmd("k").await;
-    ui.type_into("Rechercher un outil", "catalogue").await;
-    ui.assert_shows("Catalogue Acryliques (1427 références)")
-        .await;
-    ui.type_into("Rechercher un outil", "séchage").await;
-    ui.assert_shows("Temps de Séchage acrylique").await;
-    ui.assert_hides("Siccatifs").await;
+    ui.type_into("Rechercher un écran", "fondu").await;
+    ui.assert_shows("Séchage & médiums › Fondu dans le frais").await;
     ui.press_cmd("k").await;
 
     ui.click_in("quick-toggles", "EN").await;

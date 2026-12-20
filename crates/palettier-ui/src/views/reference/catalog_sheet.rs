@@ -139,7 +139,7 @@ fn CalibrationCard(
             }
             div { class: "grid-2 u-mb-10",
                 div {
-                    label { class: "field-label", {locale.tr("Sortie de tube (Masstone)", "Pure Tube (Masstone)")} }
+                    label { class: "field-label", {locale.tr("Sortie de tube", "Straight from the tube")} }
                     HexColorInput {
                         value: calibrate_masstone_hex(),
                         onchange: move |v: String| calibrate_masstone_hex.set(v),

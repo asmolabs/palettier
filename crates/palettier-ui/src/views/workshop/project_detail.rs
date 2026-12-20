@@ -6,7 +6,7 @@ use super::zones::ZoneCard;
 use crate::actions::projects;
 use crate::state::{AppServices, AppState};
 use crate::theme::{
-    ColorSwatch, DeltaEBadge, MixingGuideCard, PaintSwatch, print_guide,
+    ColorSwatch, DeltaEBadge, MixingGuideCard, PaintSwatch, save_guide_pdf,
 };
 use base64::Engine;
 use dioxus::prelude::*;
@@ -146,8 +146,14 @@ fn ProjectToolbar(proj: Project) -> Element {
                 else {
                     return;
                 };
-                if let Err(e) = print_guide(&guide, photo_uri.as_deref(), loc).await {
-                    state.notify(e);
+                match save_guide_pdf(&guide, photo_uri.as_deref(), loc).await {
+                    Ok(Some(path)) => state.notify(format!(
+                        "{} {}",
+                        loc.tr("Guide enregistré :", "Guide saved:"),
+                        path.display()
+                    )),
+                    Ok(None) => {}
+                    Err(e) => state.notify(e),
                 }
             });
         }
@@ -224,16 +230,29 @@ fn ProjectToolbar(proj: Project) -> Element {
         }
     };
 
+    let mut confirm_delete = use_signal(|| false);
     let delete = {
         let pid = proj.id;
+        let pname = proj.name.clone();
         move |_| {
+            if !confirm_delete() {
+                confirm_delete.set(true);
+                return;
+            }
+            confirm_delete.set(false);
             let svc = services.clone();
+            let pname = pname.clone();
             spawn(async move {
                 if let Some(id) = pid
                     && let Ok(all) = projects::delete_project(&svc, id).await
                 {
                     ui.selected_id.set(all.first().and_then(|p| p.id));
                     state.projects.set(all);
+                    let msg = match *state.locale.peek() {
+                        Locale::Fr => format!("Projet « {pname} » supprimé."),
+                        Locale::En => format!("Project “{pname}” deleted."),
+                    };
+                    state.notify(msg);
                 }
             });
         }
@@ -255,7 +274,7 @@ fn ProjectToolbar(proj: Project) -> Element {
                         "{locale.tr(\"Sujet\", \"Subject\")} : {proj.subject} · "
                     }
                     "{proj.effective_paints().len()} ",
-                    {locale.tr("tubes figés", "locked tubes")}
+                    {locale.tr("tubes", "tubes")}
                 }
             }
             div { class: "row project-toolbar",
@@ -265,13 +284,14 @@ fn ProjectToolbar(proj: Project) -> Element {
                     if show_guide {
                         {locale.tr("← Retour aux couches", "← Back to layers")}
                     } else {
-                        {locale.tr("Guide de mélanges (Norma Blue)", "Mixing Guide (Norma Blue)")}
+                        {locale.tr("Guide de mélanges", "Mixing guide")}
                     }
                 }
                 button {
                     class: "btn",
                     onclick: export_guide,
-                    {locale.tr("Imprimer / Exporter Guide A4", "Print / Export A4 Guide")}
+                    title: locale.tr("Enregistrer le guide de mélanges en PDF A4", "Save the mixing guide as an A4 PDF"),
+                    {locale.tr("⬇ Guide PDF", "⬇ Guide PDF")}
                 }
                 span { class: "toolbar-sep" }
                 select {
@@ -282,25 +302,36 @@ fn ProjectToolbar(proj: Project) -> Element {
                         }
                     },
                     for r in PhotoRole::ALL {
-                        option { value: "{r.as_db_str()}", "Photo: {r.label(locale)}" }
+                        option { value: "{r.as_db_str()}", "{locale.tr(\"Photo\", \"Photo\")} : {r.label(locale)}" }
                     }
                 }
                 button {
                     class: "btn",
                     onclick: add_photo,
-                    {locale.tr("+ Ajouter photo", "+ Add photo")}
+                    {locale.tr("+ Photo", "+ Photo")}
                 }
                 button {
                     class: "btn",
                     onclick: export_card,
-                    "📷 "
-                    {locale.tr("Carte PNG", "PNG Card")}
+                    title: locale.tr("Une image carrée avec la photo et les couleurs, à partager", "A square image with the photo and the colours, to share"),
+                    {locale.tr("Carte à partager", "Share card")}
                 }
                 span { class: "toolbar-spacer" }
+                if confirm_delete() {
+                    button {
+                        class: "btn",
+                        onclick: move |_| confirm_delete.set(false),
+                        {locale.tr("Annuler", "Cancel")}
+                    }
+                }
                 button {
                     class: "btn-danger",
                     onclick: delete,
-                    {locale.tr("Supprimer", "Delete")}
+                    if confirm_delete() {
+                        {locale.tr("Supprimer définitivement", "Delete for good")}
+                    } else {
+                        {locale.tr("Supprimer", "Delete")}
+                    }
                 }
             }
         }

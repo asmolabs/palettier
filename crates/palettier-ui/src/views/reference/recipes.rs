@@ -25,11 +25,12 @@ pub fn RecipesView() -> Element {
 
     let recipes = state.recipes.read().clone();
     let current = recipes.get(*selected_idx.read()).cloned();
+    let mut show_new = use_signal(|| recipes.is_empty());
 
     rsx! {
         div {
             SectionHeader {
-                title: locale.tr("Recettes & séquences d'étapes", "Recipes & Step Sequences").to_string(),
+                title: locale.tr("Recettes", "Recipes").to_string(),
                 subtitle: match *state.paint_system.read() {
                     PaintSystem::Oil => locale.tr(
                         "Construisez vos enchaînements de couches à l'huile, vérifiez la règle du gras sur maigre et déroulez le calendrier jusqu'au vernis.",
@@ -41,19 +42,30 @@ pub fn RecipesView() -> Element {
                     ),
                 }
                 .to_string(),
-                actions: None,
+                actions: rsx! {
+                    button {
+                        class: if show_new() { "btn" } else { "btn-primary" },
+                        onclick: move |_| show_new.set(!show_new()),
+                        if show_new() {
+                            {locale.tr("Fermer", "Close")}
+                        } else {
+                            {locale.tr("+ Nouvelle recette", "+ New recipe")}
+                        }
+                    }
+                }
             }
 
             div { class: "grid-2 u-gtc-1fr-2fr",
                 div {
+                    if show_new() {
+                        NewRecipeCard { new_name, new_subject, selected_idx, show_new }
+                    }
                     div { class: "card",
-                        h3 { class: "card-title", {locale.tr("Recettes enregistrées", "Saved Recipes")}, " ({recipes.len()})" }
+                        h3 { class: "card-title", {locale.tr("Mes recettes", "My recipes")}, " ({recipes.len()})" }
                         for (idx, rec) in recipes.into_iter().enumerate() {
                             RecipeItem { idx, recipe: rec, selected_idx }
                         }
                     }
-
-                    NewRecipeCard { new_name, new_subject, selected_idx }
 
                 }
 
@@ -62,7 +74,7 @@ pub fn RecipesView() -> Element {
                         RecipeDetail { recipe, draft }
                     } else {
                         div { class: "card",
-                            p { class: "muted", {locale.tr("Sélectionnez ou créez une recette pour visualiser sa chronologie de séchage.", "Select or create a recipe to view its drying timeline.")} }
+                            p { class: "muted", {locale.tr("Choisissez une recette dans la liste, ou créez-en une avec « + Nouvelle recette ».", "Pick a recipe in the list, or create one with “+ New recipe”.")} }
                         }
                     }
 
@@ -102,9 +114,9 @@ fn RecipeItem(idx: usize, recipe: Recipe, selected_idx: Signal<usize>) -> Elemen
                 div { class: "u-fw-600", "{recipe.name}" }
                 div { class: "muted u-fs-11p5", "{recipe.subject} · {recipe.steps.len()} ", {locale.tr("étape(s)", "step(s)")} }
             }
-            if let Some(id) = recipe.id {
+            if let (true, Some(id)) = (is_sel, recipe.id) {
                 button {
-                    class: "btn-danger",
+                    class: "btn-danger u-p-3-7 u-fs-11",
                     onclick: move |e| delete(id, e),
                     {locale.tr("Supprimer", "Delete")}
                 }
@@ -118,6 +130,7 @@ fn NewRecipeCard(
     new_name: Signal<String>,
     new_subject: Signal<String>,
     selected_idx: Signal<usize>,
+    show_new: Signal<bool>,
 ) -> Element {
     let services = use_context::<AppServices>();
     let mut state = use_context::<AppState>();
@@ -138,6 +151,7 @@ fn NewRecipeCard(
                 if let Some(idx) = position {
                     selected_idx.set(idx);
                 }
+                show_new.set(false);
                 state.notify(loc.tr("Recette créée.", "Recipe created."));
             }
         });
@@ -145,7 +159,7 @@ fn NewRecipeCard(
 
     rsx! {
         div { class: "card",
-            h3 { class: "card-title", {locale.tr("Nouvelle recette", "New Recipe")} }
+            h3 { class: "card-title", {locale.tr("Nouvelle recette", "New recipe")} }
             div { class: "u-mb-8",
                 label { class: "field-label", {locale.tr("Nom de la recette", "Recipe Name")} }
                 input {

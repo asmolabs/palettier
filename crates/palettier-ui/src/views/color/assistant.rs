@@ -84,7 +84,7 @@ pub fn AssistantView() -> Element {
     rsx! {
         div {
             SectionHeader {
-                title: locale.tr("Assistant de plan de peinture", "Painting Plan Assistant").to_string(),
+                title: locale.tr("Plan de peinture", "Painting plan").to_string(),
                 subtitle: subtitle_str,
                 actions: Some(rsx! {
                     button {
@@ -426,7 +426,7 @@ fn PlanZoneTable(zone: PlanZone) -> Element {
                     tr {
                         th { {locale.tr("Marche", "Step")} }
                         th { {locale.tr("Cible", "Target")} }
-                        th { {locale.tr("Obtenu & Recette Kubelka-Munk", "Achieved & Kubelka-Munk Recipe")} }
+                        th { {locale.tr("Obtenu & mélange", "Achieved & mix")} }
                         th { {locale.tr("Écart", "Gap")} }
                         th { {locale.tr("Technique & Placement", "Technique & Placement")} }
                     }

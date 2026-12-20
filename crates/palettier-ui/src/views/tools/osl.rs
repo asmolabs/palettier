@@ -35,7 +35,7 @@ pub(super) fn OslEngine(candidates: Vec<Paint>) -> Element {
     rsx! {
         div { class: "grid-2 u-gtc-1fr-1p35fr",
             div { class: "card",
-                h3 { class: "card-title", {locale.tr("Sources d'Énergie & Effets Luminescents (OSL)", "Object Source Lighting (OSL) Energy Sources")} }
+                h3 { class: "card-title", {locale.tr("Source de lumière", "Light source")} }
                 div { class: "u-d-flex u-fd-column u-gap-8",
                     for preset in &OslPreset::ALL {
                         {swatch_option(selected_osl, preset, preset.glow_hex, preset.name_i18n(locale))}

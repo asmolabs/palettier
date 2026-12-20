@@ -126,7 +126,7 @@ fn stripping_card(tool: SolventsState, locale: Locale) -> Element {
     let advice = if locale.is_fr() { verdict.advice_fr } else { verdict.advice_en };
     rsx! {
         div { class: "card",
-            h3 { class: "card-title", {locale.tr("🧼 Matrice de Décapage Sécurisé par Matériau", "🧼 Miniature Paint Stripping Safety Matrix")} }
+            h3 { class: "card-title", {locale.tr("Décaper selon le matériau", "Stripping by material")} }
             p { class: "muted u-fs-12 u-mb-14",
                 {locale.tr("Calculateur de sauvetage : vérifiez la compatibilité chimique pour décaper vos figurines sans risquer la destruction irréversible des détails ou la fonte du plastique.", "Rescue calculator: verify chemical safety before stripping miniatures to avoid melting fine plastics or warping resins.")}
             }
@@ -178,7 +178,7 @@ fn stripping_card(tool: SolventsState, locale: Locale) -> Element {
 fn solvents_card(locale: Locale) -> Element {
     rsx! {
         div { class: "card",
-            h3 { class: "card-title", {locale.tr("🧪 Guide des Solvants pour Lavis d'Huile", "🧪 Oil Solvents & Wash Dilution Guide")} }
+            h3 { class: "card-title", {locale.tr("Solvants pour les jus", "Solvents for washes")} }
             div { class: "u-d-flex u-fd-column u-gap-10",
                 for sol in SolventType::ALL {
                     {
@@ -212,7 +212,7 @@ fn solvents_card(locale: Locale) -> Element {
 fn mediums_card(locale: Locale) -> Element {
     rsx! {
         div { class: "card",
-            h3 { class: "card-title", {locale.tr("🍯 Médiums Spécialisés Figurines", "🍯 Specialized Miniature Oil Mediums")} }
+            h3 { class: "card-title", {locale.tr("Médiums", "Mediums")} }
             div { class: "u-d-flex u-fd-column u-gap-10",
                 // The same mediums, factors and limits as the drying model.
                 for med in Medium::for_system(PaintSystem::Oil).into_iter().filter(|m| *m != Medium::None) {
@@ -264,7 +264,7 @@ fn freezer_card(tool: SolventsState, locale: Locale) -> Element {
     );
     rsx! {
         div { class: "card",
-            h3 { class: "card-title", {locale.tr("❄️ Conservation de Palette d'Huile au Froid / Congélateur", "❄️ Oil Palette Preservation & Freezer Storage")} }
+            h3 { class: "card-title", {locale.tr("Garder une palette au froid", "Keeping a palette cold")} }
             p { class: "muted u-fs-12 u-mb-14",
                 {locale.tr("Contrairement aux acryliques, l'huile ne sèche pas par évaporation mais par oxydo-polymérisation. Abaisser la température ralentit exponentiellement la réaction chimique (loi d'Arrhenius).", "Unlike acrylics, oils cure via oxidation rather than evaporation. Freezing drastically slows the cross-linking reaction rate.")}
             }

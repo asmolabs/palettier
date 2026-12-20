@@ -44,7 +44,7 @@ pub(super) fn NmmStudio(candidates: Vec<Paint>, palette_name: String) -> Element
         div { class: "grid-2 u-gtc-1fr-1p35fr",
             // Left: NMM Family selector
             div { class: "card",
-                h3 { class: "card-title", {locale.tr("Familles de Métaux Non-Métalliques (NMM)", "Non-Metallic Metal (NMM) Families")} }
+                h3 { class: "card-title", {locale.tr("Métal à peindre", "Metal to paint")} }
                 p { class: "muted u-fs-12 u-mb-14",
                     {locale.tr("Le NMM recrée l'illusion du métal poli sans particules scintillantes, par le contraste extrême d'ombres sourdes et de blancs spéculaires.", "NMM recreates the illusion of polished metal using extreme value contrast between deep shadows and pure white catchlights.")}
                 }

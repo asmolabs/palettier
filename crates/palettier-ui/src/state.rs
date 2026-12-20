@@ -118,57 +118,84 @@ impl FromStr for ThemeMode {
 }
 
 /// Top-level navigation sections in the sidebar.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Section {
     Today,
     Projects,
     Palettes,
-    Miniature,
+    Mixer,
     Eyedropper,
     Assistant,
-    Mixer,
-    Catalog,
+    Effects,
     Drying,
     Recipes,
+    Catalog,
+    Guides,
     Settings,
 }
 
 impl Section {
-    pub const FIGURINE: [Self; 1] = [Self::Miniature];
+    /// Every section, in sidebar order.
+    pub const ALL: [Self; 12] = [
+        Self::Today,
+        Self::Projects,
+        Self::Palettes,
+        Self::Mixer,
+        Self::Eyedropper,
+        Self::Assistant,
+        Self::Effects,
+        Self::Drying,
+        Self::Recipes,
+        Self::Catalog,
+        Self::Guides,
+        Self::Settings,
+    ];
     pub const WORKSHOP: [Self; 3] = [Self::Today, Self::Projects, Self::Palettes];
     pub const COLOR: [Self; 3] = [Self::Mixer, Self::Eyedropper, Self::Assistant];
-    pub const REFERENCE: [Self; 3] = [Self::Catalog, Self::Drying, Self::Recipes];
+    pub const TECHNIQUES: [Self; 3] = [Self::Effects, Self::Drying, Self::Recipes];
+    pub const REFERENCE: [Self; 2] = [Self::Catalog, Self::Guides];
 
     pub fn label(&self, locale: Locale) -> &'static str {
         match self {
-            Self::Miniature => locale.tr("Atelier Figurine", "Miniature Studio"),
             Self::Today => locale.tr("Aujourd'hui", "Today"),
             Self::Projects => locale.tr("Projets", "Projects"),
             Self::Palettes => locale.tr("Palettes", "Palettes"),
             Self::Mixer => locale.tr("Mélangeur", "Mixer"),
             Self::Eyedropper => locale.tr("Pipette", "Eyedropper"),
             Self::Assistant => locale.tr("Assistant IA", "AI Assistant"),
-            Self::Catalog => locale.tr("Catalogue", "Catalog"),
-            Self::Drying => locale.tr("Séchage", "Drying"),
+            Self::Effects => locale.tr("Effets", "Effects"),
+            Self::Drying => locale.tr("Séchage & médiums", "Drying & mediums"),
             Self::Recipes => locale.tr("Recettes", "Recipes"),
+            Self::Catalog => locale.tr("Catalogue", "Catalog"),
+            Self::Guides => locale.tr("Guides", "Guides"),
             Self::Settings => locale.tr("Paramètres", "Settings"),
         }
     }
 
     pub fn shortcut(&self) -> &'static str {
         match self {
-            Self::Miniature => "⌘M",
             Self::Today => "⌘1",
             Self::Projects => "⌘2",
             Self::Palettes => "⌘3",
             Self::Mixer => "⌘4",
             Self::Eyedropper => "⌘5",
             Self::Assistant => "⌘6",
-            Self::Catalog => "⌘7",
+            Self::Effects => "⌘7",
             Self::Drying => "⌘8",
             Self::Recipes => "⌘9",
-            Self::Settings => "⌘0",
+            Self::Catalog => "⌘0",
+            Self::Guides => "⌘G",
+            Self::Settings => "⌘,",
         }
+    }
+
+    /// The section a ⌘ shortcut key opens.
+    pub fn from_shortcut_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|s| {
+            s.shortcut()
+                .strip_prefix('⌘')
+                .is_some_and(|k| k.eq_ignore_ascii_case(key))
+        })
     }
 }
 
@@ -340,9 +367,10 @@ pub struct AppState {
     pub mixer_target_hex: Signal<String>,
     pub last_sampled_hex: Signal<Option<String>>,
     pub command_palette_open: Signal<bool>,
-    pub miniature_tab: Signal<usize>,
+    /// The open tool of each section that gathers several (Effects, Drying, Guides...).
+    pub tools: Signal<std::collections::HashMap<Section, crate::views::tools::Tool>>,
     /// Oil or acrylic for the screens not tied to a project (catalog, mixer, drying,
-    /// recipes, miniature tools). Opening a project switches it to the project's system.
+    /// recipes, technique tools). Opening a project switches it to the project's system.
     pub paint_system: Signal<PaintSystem>,
     /// True once the initial `reload_all` pass has populated state from the store.
     pub loaded: Signal<bool>,
@@ -351,6 +379,20 @@ pub struct AppState {
 }
 
 impl AppState {
+    /// The open tool of `section` (its first one until another is chosen).
+    pub fn active_tool(&self, section: Section) -> Option<crate::views::tools::Tool> {
+        let tools = crate::views::tools::Tool::of(section);
+        let chosen = self.tools.read().get(&section).copied();
+        chosen.filter(|t| tools.contains(t)).or_else(|| tools.first().copied())
+    }
+
+    /// Goes to `tool`, in its section.
+    pub fn open_tool(&mut self, tool: crate::views::tools::Tool) {
+        let section = tool.section();
+        self.tools.write().insert(section, tool);
+        self.section.set(section);
+    }
+
     pub const KEY_LOCALE: &'static str = "ui.locale";
     pub const KEY_THEME: &'static str = "ui.theme";
     pub const KEY_PAINT_SYSTEM: &'static str = "ui.paint_system";

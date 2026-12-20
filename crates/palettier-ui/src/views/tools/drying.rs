@@ -33,7 +33,7 @@ pub(super) fn HeatBox() -> Element {
     rsx! {
         div { class: "grid-2 u-gtc-1fr-1fr",
             div { class: "card",
-                h3 { class: "card-title", {locale.tr("Simulateur de Boîte Chauffante / Déshydrateur", "Heat Box / Dehydrator Curing Simulator")} }
+                h3 { class: "card-title", {locale.tr("Température de la boîte", "Box temperature")} }
                 p { class: "muted u-fs-12 u-mb-14",
                     {locale.tr("L'huile polymérise beaucoup plus vite avec la chaleur (loi d'Arrhenius : le taux double tous les 10°C). Une pièce séchant en 24h à 20°C sèche en quelques heures à 40°C.", "Oil cross-linking accelerates under heat (Arrhenius rate: doubles every 10°C). A piece taking 24h at 20°C dries in a few hours at 40°C.")}
                 }
@@ -65,7 +65,7 @@ pub(super) fn HeatBox() -> Element {
             }
 
             div { class: "card",
-                h3 { class: "card-title", {locale.tr("Gain de Temps & Sécurité Figurine", "Time Savings & Miniature Safety")} }
+                h3 { class: "card-title", {locale.tr("Temps gagné", "Time saved")} }
                 {
                     let factor = heat_calc.acceleration_factor();
                     let base_h = *heat_base_hours.read();
@@ -113,7 +113,7 @@ pub(super) fn PaletteFreshness() -> Element {
             div { class: "card",
                 div { class: "row-between u-mb-12 u-ai-center",
                     h3 { class: "card-title u-m-0",
-                        "⏳ ", {locale.tr("Widget de Fraîcheur de Palette en Temps Réel", "Live Studio Palette Freshness Tracker")}
+                        {locale.tr("Où en sont vos plots de peinture", "Where your paint dollops stand")}
                     }
                     span { class: "pill pill-accent",
                         {locale.tr("Dégradation Viscosité & Polymérisation", "Viscosity & Polymerization Drift")}

@@ -76,7 +76,7 @@ pub(super) fn PinWash(candidates: Vec<Paint>) -> Element {
     rsx! {
         div { class: "grid-2 u-gtc-1fr-1fr",
             div { class: "card",
-                h3 { class: "card-title", {locale.tr("Dosage de Dilution & Teinte de Lavis", "Dilution Ratio & Wash Tone")} }
+                h3 { class: "card-title", {locale.tr("Dilution et teinte du jus", "Wash dilution and tone")} }
                 p { class: "muted u-fs-12 u-mb-14",
                     {locale.tr("Le secret d'un pin wash réussi réside dans le bon ratio d'essence minérale sans odeur pour que le pigment glisse sans bavure.", "The key to a clean pin wash is the exact ratio of odorless mineral spirits so pigment flows instantly.")}
                 }
@@ -156,7 +156,7 @@ pub(super) fn PinWash(candidates: Vec<Paint>) -> Element {
             }
 
             div { class: "card",
-                h3 { class: "card-title", {locale.tr("Fenêtre de Nettoyage Réductif", "Reductive Cleaning Window")} }
+                h3 { class: "card-title", {locale.tr("Quand essuyer", "When to wipe")} }
                 div { class: "card-subtle u-mb-16 u-ta-center u-p-20",
                     if let Some(elapsed_mins) = elapsed {
                         {

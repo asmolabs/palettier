@@ -1083,7 +1083,7 @@ fn SchemeZonesPane(
             div { class: "row-between u-ai-center u-mb-10",
                 div {
                     h3 { class: "card-title u-m-0",
-                        {locale.tr("Schéma proposé & recettes", "Proposed Scheme & Recipes")}
+                        {locale.tr("Schéma proposé et mélanges", "Proposed scheme and mixes")}
                     }
                     div { class: "muted u-fs-11p5", "{palette_name}" }
                 }

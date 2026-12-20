@@ -1,48 +1,6 @@
-//! Studio care: brushes, varnishes, solvents and stripping.
+//! Studio care: varnishes, solvents and stripping.
 
 use super::*;
-
-/// Kolinsky sable brush care and maintenance tracker.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct BrushTracker {
-    pub name: String,
-    pub brand: String,
-    pub size: String,
-    pub hair_type: String,
-    pub uses_count: u32,
-}
-
-impl BrushTracker {
-    pub fn new(name: impl Into<String>, brand: impl Into<String>, size: impl Into<String>, hair_type: impl Into<String>) -> Self {
-        Self {
-            name: name.into(),
-            brand: brand.into(),
-            size: size.into(),
-            hair_type: hair_type.into(),
-            uses_count: 0,
-        }
-    }
-
-    pub fn default_sable_kit() -> Vec<Self> {
-        vec![
-            Self::new("Pinceau de Précision", "Winsor & Newton Series 7", "#00", "Martre Kolinsky"),
-            Self::new("Pinceau Maître Établi", "Raphael 8404", "#1", "Martre Kolinsky"),
-            Self::new("Brosse Fondus & Lavis", "Artis Opus Series D", "Small", "Brosse estompe"),
-            Self::new("Pinceau Biseauté Travail Réductif", "Da Vinci Maestro", "#2", "Martre synthétique"),
-        ]
-    }
-
-    pub fn needs_deep_clean(&self) -> bool {
-        self.uses_count >= 8
-    }
-
-    pub fn safety_advice_i18n(&self, locale: Locale) -> &'static str {
-        match locale {
-            Locale::Fr => "Ne JAMAIS immerger la virole métallique dans l'essence minérale ou le solvant. Le solvant dissout la colle tenant les poils.",
-            Locale::En => "NEVER immerse the metal ferrule into mineral spirits. Solvent dissolves the internal glue binding the bristles.",
-        }
-    }
-}
 
 /// Varnish finish simulator.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

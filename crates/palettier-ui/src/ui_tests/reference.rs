@@ -106,13 +106,14 @@ async fn acrylic_drying_counts_in_minutes() {
 async fn a_new_recipe_gets_its_steps() {
     let mut ui = Ui::studio().await;
     ui.click_in("sidebar", "Recettes").await;
-    ui.assert_shows("Recettes enregistrées (3)").await;
+    ui.assert_shows("Mes recettes (3)").await;
+    ui.click("+ Nouvelle recette").await;
     ui.type_into("Ex: Carnation chaude en 4 étapes", "Cuir usé")
         .await;
     ui.type_into("Ex: Visage, Cuir usé, Drapé rouge…", "Ceinturon")
         .await;
     ui.click("Créer la recette").await;
-    ui.assert_shows("Recettes enregistrées (4)").await;
+    ui.assert_shows("Mes recettes (4)").await;
     ui.assert_shows("Ceinturon · 0 étape(s)").await;
     // The new recipe is the one open on the right.
     ui.assert_shows("Cuir usé Sujet : Ceinturon").await;
@@ -122,7 +123,7 @@ async fn a_new_recipe_gets_its_steps() {
         .await;
     ui.click("Ajouter l'étape").await;
     ui.assert_shows("Ceinturon · 1 étape(s)").await;
-    ui.assert_shows("Recettes enregistrées (4)").await;
+    ui.assert_shows("Mes recettes (4)").await;
     ui.assert_shows("Terre d'ombre brûlée").await;
 }
 
@@ -131,7 +132,7 @@ async fn deleting_a_recipe_removes_it() {
     let mut ui = Ui::studio().await;
     ui.click_in("sidebar", "Recettes").await;
     ui.click("Supprimer").await;
-    ui.assert_shows("Recettes enregistrées (2)").await;
+    ui.assert_shows("Mes recettes (2)").await;
 }
 
 #[tokio::test(flavor = "current_thread")]
