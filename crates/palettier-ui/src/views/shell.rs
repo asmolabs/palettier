@@ -1,6 +1,5 @@
 use super::color::{EyedropperView, MixerView};
 use super::command_palette::CommandPaletteModal;
-use super::hud::PainterHudView;
 use super::reference::CatalogView;
 use super::settings::SettingsView;
 use super::tools::ToolHost;
@@ -9,7 +8,7 @@ use crate::actions::settings::{save_locale, save_sidebar_collapsed, save_theme};
 use crate::snapshot;
 use crate::icons::{
     AppLogo, IconAlert, IconCheck, IconChevronLeft, IconChevronRight, IconContrast, IconGlobe,
-    IconMoon, IconSearch, IconSun, IconTarget, SectionIcon,
+    IconMoon, IconSearch, IconSun, SectionIcon,
 };
 use crate::state::{AppServices, AppState, BusyNotice, Section, ThemeMode, ToastNotice};
 use chrono::Utc;
@@ -45,7 +44,6 @@ pub fn StudioShell(services: AppServices) -> Element {
     let paint_system = use_signal(PaintSystem::default);
     let loaded = use_signal(|| false);
     let sidebar_collapsed = use_signal(|| false);
-    let mut is_hud = use_signal(|| false);
 
     super::tools::provide_tool_states();
     let mut app_state = use_context_provider(|| AppState {
@@ -137,37 +135,27 @@ pub fn StudioShell(services: AppServices) -> Element {
     };
 
     rsx! {
-        if *is_hud.read() {
-            PainterHudView {
-                on_close: move |_| is_hud.set(false),
-            }
-        } else {
-            div {
-                class: "app-shell {current_theme.css_class()}",
-                tabindex: "0",
-                onkeydown: move |evt| {
-                    if evt.key() == Key::Escape {
-                        app_state.command_palette_open.set(false);
-                        return;
-                    }
-                    if (evt.modifiers().meta() || evt.modifiers().ctrl())
-                        && let Key::Character(ref ch) = evt.key() {
-                            if ch.as_str() == "h" || ch.as_str() == "H" {
-                                let cur = *is_hud.read();
-                                is_hud.set(!cur);
-                                return;
-                            }
-                            if ch.as_str() == "k" || ch.as_str() == "K" {
-                                let cur = *app_state.command_palette_open.read();
-                                app_state.command_palette_open.set(!cur);
-                                return;
-                            }
-                            let target = Section::from_shortcut_key(ch.as_str());
-                            if let Some(sec) = target {
-                                app_state.section.set(sec);
-                            }
+        div {
+            class: "app-shell {current_theme.css_class()}",
+            tabindex: "0",
+            onkeydown: move |evt| {
+                if evt.key() == Key::Escape {
+                    app_state.command_palette_open.set(false);
+                    return;
+                }
+                if (evt.modifiers().meta() || evt.modifiers().ctrl())
+                    && let Key::Character(ref ch) = evt.key() {
+                        if ch.as_str() == "k" || ch.as_str() == "K" {
+                            let cur = *app_state.command_palette_open.read();
+                            app_state.command_palette_open.set(!cur);
+                            return;
                         }
-                },
+                        let target = Section::from_shortcut_key(ch.as_str());
+                        if let Some(sec) = target {
+                            app_state.section.set(sec);
+                        }
+                    }
+            },
 
             aside {
                 class: if *app_state.sidebar_collapsed.read() {
@@ -329,15 +317,6 @@ pub fn StudioShell(services: AppServices) -> Element {
                             IconGlobe {}
                             span { "{current_locale.toggle().badge()}" }
                         }
-                        button {
-                            class: if *is_hud.read() { "icon-btn active" } else { "icon-btn" },
-                            title: "{current_locale.tr(\"Mode HUD compact pour l'établi (⌘H)\", \"Compact painter HUD (⌘H)\")}",
-                            onclick: move |_| {
-                                let cur = *is_hud.read();
-                                is_hud.set(!cur);
-                            },
-                            IconTarget {}
-                        }
                     }
                 }
 
@@ -414,7 +393,6 @@ pub fn StudioShell(services: AppServices) -> Element {
                 }
             }
         }
-    }
     }
 }
 

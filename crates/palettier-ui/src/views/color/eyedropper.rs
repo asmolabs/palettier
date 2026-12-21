@@ -300,7 +300,7 @@ fn ReferencePhotoCard(
 }
 
 /// Shows the photo through a value study, or as it is.
-pub(crate) fn show_study(
+fn show_study(
     services: &AppServices,
     mode: StudyMode,
     mut study_mode: Signal<StudyMode>,

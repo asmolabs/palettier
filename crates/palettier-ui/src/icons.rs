@@ -66,18 +66,6 @@ pub fn IconContrast(class: Option<String>) -> Element {
     }
 }
 
-/// Crosshair / HUD icon for the compact bench mode toggle.
-#[component]
-pub fn IconTarget(class: Option<String>) -> Element {
-    rsx! {
-        Svg16 { class,
-            circle { cx: "12", cy: "12", r: "9" }
-            circle { cx: "12", cy: "12", r: "3" }
-            path { d: "M12 2v3M12 19v3M2 12h3M19 12h3" }
-        }
-    }
-}
-
 /// Globe icon for language toggle.
 #[component]
 pub fn IconGlobe(class: Option<String>) -> Element {

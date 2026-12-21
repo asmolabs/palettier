@@ -1,5 +1,5 @@
 //! The eyedropper: reading a reference photo, sampling it, and building a measured
-//! project from groups of samples. The HUD and the assistant share the photo helpers.
+//! project from groups of samples. The assistant shares the photo helpers.
 
 use crate::state::AppServices;
 use base64::Engine;
